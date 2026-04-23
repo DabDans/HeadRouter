@@ -3,6 +3,4 @@
 \label{sec:conclusion}
 
 We presented \textbf{\ours{}}, a training-free and input-adaptive routing mechanism for audio token pruning in large audio-language models. By revealing the distinct head-behavior patterns of semantic and acoustic tasks, and by using selectivity spread signal from QK probing as a routing signal, \ours{} dynamically mixes pre-calibrated semantic, uniform, and acoustic head-weight profiles to produce sample-specific token-importance estimates. HeadRouter matches or exceeds the vanilla baseline when removing 30\% of tokens, while all competing methods degrade, supporting that pruning may also reduce harmful and noisy tokens. These findings expose limits of importance-averaging methods and offer new insights into audio token utilization in LALMs. We will release our code publicly to support future research.
-\clearpage
 % Experiments on AudioMarathon and MMAU-Pro show that \ours{} consistently achieves the best overall performance or performance and efficiency trade-off across pruning ratios. Its gains come from more robust behavior across diverse semantic and acoustic settings, especially under medium and aggressive pruning. These results highlight the value of input-adaptive pruning for efficient long-audio inference.
-
