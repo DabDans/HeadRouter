@@ -10,11 +10,9 @@
 %TC:envir math 0 word
 %TC:envir comment 0 0
 %%
-\documentclass[sigconf,screen]{acmart}
+\documentclass[10pt,twocolumn]{article}
 
-\AtBeginDocument{%
-  \providecommand\BibTeX{{%
-    Bib\TeX}}}
+\usepackage[margin=1in]{geometry}
 
 %% ─── Core packages ─────────────────────────────────────────────
 \let\Bbbk\relax
@@ -44,15 +42,11 @@
 \usepackage{pifont}
 \usepackage{enumitem}
 
-%% ─── ACM MM metadata ───────────────────────────────────────────
-\setcopyright{none}
-\copyrightyear{2026}
-\acmYear{2026}
-\acmDOI{}
-\acmConference[MM '26]{Proceedings of the 34th ACM International Conference on Multimedia}{November 10--14, 2026}{Rio de Janeiro, Brazil}
-\acmISBN{}
-\settopmatter{printacmref=false,authorsperrow=4}
-\renewcommand\footnotetextcopyrightpermission[1]{}
+% --- Bibliography ---
+\usepackage[numbers,sort&compress]{natbib}
+
+% --- Hyperlinks ---
+\usepackage[colorlinks=true,citecolor=blue,linkcolor=blue,urlcolor=blue]{hyperref}
 
 %% ─── Macros ─────────────────────────────────────────────────────
 \newcommand{\ours}{\textsc{HeadRouter}}
@@ -76,6 +70,9 @@
 \definecolor{oursblue}{RGB}{237,247,252}
 \colorlet{lightdelectricblue}{delectricblue!30}
 
+%% ─── Compatibility stub ────────────────────────────────────────
+\providecommand{\Description}[1]{}
+
 %%
 \begin{document}
 
@@ -85,68 +82,17 @@
 \title{\ours{}: Dynamic Head-Weight Routing for Task-Adaptive Audio Token Pruning in Large Audio Language Models}
 
 %% Authors
-%% Author-visible ACM MM draft with grouped affiliations.
-\author{Peize He}
-\authornote{These authors share the same affiliations.}
-\author{Yaodi Luo}
-\authornotemark[1]
-\affiliation{%
-  \institution{EPIC Lab, Shanghai Jiao Tong University}
-  \country{China}}
-\affiliation{%
-  \institution{DAIL Tech}
-  \country{China}}
+\author{
+  Peize He$^{1,2}$, Yaodi Luo$^{1,2}$, Xiaoqian Liu$^{1,3}$, Xuyang Liu$^{1,4}$, Jiahang Deng$^{1}$, \\
+  Yaosong Du$^{2}$, Li Bangyu$^{2}$, Xiyan Gui$^{1,2,5}$, Yuxuan Chen$^{1}$, Linfeng Zhang$^{1}$\thanks{Corresponding author.} \\
+  \normalsize $^{1}$EPIC Lab, Shanghai Jiao Tong University \quad
+  $^{2}$DAIL Tech \quad
+  $^{3}$Northeastern University \\
+  \normalsize $^{4}$Sichuan University \quad
+  $^{5}$Huazhong University of Science and Technology
+}
 
-\author{Xiaoqian Liu}
-\affiliation{%
-  \institution{EPIC Lab, Shanghai Jiao Tong University}
-  \country{China}}
-\affiliation{%
-  \institution{Northeastern University}
-  \country{China}}
-
-\author{Xuyang Liu}
-\affiliation{%
-  \institution{EPIC Lab, Shanghai Jiao Tong University}
-  \country{China}}
-\affiliation{%
-  \institution{Sichuan University}
-  \country{China}}
-
-\author{Jiahang Deng}
-\affiliation{%
-  \institution{EPIC Lab, Shanghai Jiao Tong University}
-  \country{China}}
-
-\author{Yaosong Du}
-\authornote{These authors share the same affiliation.}
-\author{Li Bangyu}
-\authornotemark[2]
-\affiliation{%
-  \institution{DAIL Tech}
-  \country{China}}
-
-\author{Xiyan Gui}
-\affiliation{%
-  \institution{EPIC Lab, Shanghai Jiao Tong University}
-  \country{China}}
-\affiliation{%
-  \institution{DAIL Tech}
-  \country{China}}
-\affiliation{%
-  \institution{Huazhong University of Science and Technology}
-  \country{China}}
-
-\author{Yuxuan Chen}
-\authornote{These authors share the same affiliation.}
-\author{Linfeng Zhang}
-\authornotemark[3]
-\authornote{Corresponding author.}
-\affiliation{%
-  \institution{EPIC Lab, Shanghai Jiao Tong University}
-  \country{China}}
-
-\renewcommand{\shortauthors}{He et al.}
+\date{}
 
 %% ═══════════════════════════════════════════════════════════════
 %% ABSTRACT
@@ -161,18 +107,7 @@ In light of this observation, we propose \ours{}, a head importance aware token 
 Extensive experiments on the AudioMarathon and MMAU-Pro benchmark demonstrate that \ours{} achieves state-of-the-art compression performance, exceeding the unpruned baseline even when retaining \textit{70\%} of the audio tokens, achieving \textbf{101.8\%} and \textbf{103.0\%} of the vanilla average on the Qwen2.5-Omni-3B and Qwen2.5-Omni-7B, respectively.
 \end{abstract}
 
-\begin{CCSXML}
-<ccs2012>
-   <concept>
-       <concept_id>10010147.10010178.10010179.10010183</concept_id>
-       <concept_desc>Computing methodologies~Speech recognition</concept_desc>
-       <concept_significance>500</concept_significance>
-       </concept>
- </ccs2012>
-\end{CCSXML}
-
-\ccsdesc[500]{Computing methodologies~Speech recognition}
-\keywords{Audio LLM, Multi-modal Large Language Models, Efficiency, Long-context}
+\textbf{Keywords:} Audio LLM, Multi-modal Large Language Models, Efficiency, Long-context
 
 \maketitle
 
@@ -207,9 +142,15 @@ Extensive experiments on the AudioMarathon and MMAU-Pro benchmark demonstrate th
 \input{section/7_conclusion}
 
 %% ═══════════════════════════════════════════════════════════════
+%% APPENDIX
+%% ═══════════════════════════════════════════════════════════════
+\appendix
+\input{section/8_appendix}
+
+%% ═══════════════════════════════════════════════════════════════
 %% BIBLIOGRAPHY
 %% ═══════════════════════════════════════════════════════════════
-\bibliographystyle{ACM-Reference-Format}
+\bibliographystyle{plainnat}
 \bibliography{headrouter}
 
 \end{document}
