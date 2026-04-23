@@ -1,0 +1,63 @@
+\begin{table*}[!t]
+
+\caption{Performance of Qwen2.5-Omni-7B across token pruning methods and ratios on AudioMarathon tasks, grouped into Speech Content Extraction, Audio Classification, and Speaker Recognition. F1-score (0-100) is the primary metric, except for ASR, where Word Accuracy Rate (WAR) is used. Best scores within each pruning ratio are in \textbf{bold}. The $\Delta$ column shows performance change compared to Vanilla: $\fg{green}$ indicates drop $\leq 1$ point, $\fr{red}$ indicates drop $> 1$ point.}
+
+\centering
+
+\newlength{\mycolwidthS}
+\settowidth{\mycolwidthS}{120.0}
+\vspace{-3mm}
+\resizebox{0.9\textwidth}{!}{%
+\begin{tabular}{l*{10}{>{\centering\arraybackslash}p{\mycolwidthS}}cc}
+\toprule[1.5pt]
+\multirow{2}{*}{\textbf{Method}} 
+& \multicolumn{3}{c}{\textbf{Speech Content Extraction}} 
+& \multicolumn{3}{c}{\textbf{Audio Classification}} 
+& \multicolumn{4}{c}{\textbf{Speaker Recognition}} 
+& \multirow{2}{*}{\textbf{Avg.}} & \multirow{2}{*}{\textbf{$\Delta$}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-11}
+    & $SER$ & $SCR$ & $ASR$ & $SED$ & $MC$ & $ASC$ & $SD$ & $ER$ & $SAR$ & $SGR$ \\ \midrule 
+
+\rowcolor{gray!20}
+\multicolumn{13}{c}{\textit{{Vanilla}}} \\ 
+& 26.3 & 85.1 & {98.1} & {78.4} & {100.0} & {72.2} & 72.3 & 53.4 & 21.4 & 98.0 & {\textbf{67.8}} & -- \\
+\rowcolor{mygray}
+\multicolumn{13}{c}{{\textit{Light Token Pruning} \ $\fg{(\downarrow 30\%)}$}} \\ 
+Random 
+& 27.4 & \textbf{87.0} & 91.5 & 78.7 & 98.3 & \textbf{72.5} & 41.0 & 44.4 & \textbf{30.3} & \textbf{99.5} & 67.1 & $\fg{-0.7}$ \\
+FastV 
+& 27.6 & 83.4 & 55.3 & 77.6 & 99.2 & 73.0 & 36.1 & 47.2 & 27.4 & 99.4 & 62.6 & $\fr{-5.2}$ \\
+Frame 
+& 27.6 & \textbf{87.1} & \textbf{94.9} & \textbf{79.5} & 99.2 & 71.7 & \textbf{39.4} & 41.6 & \textbf{29.2} & \textbf{99.5} & \textbf{66.9} & $\fg{-0.9}$ \\
+\textbf{\ours{}} 
+& \textbf{27.6} & 83.7 & 58.5 & 77.6 & \textbf{99.2} & \textbf{72.8} & 35.8 & \textbf{47.2} & 27.9 & \textbf{99.5} & 62.9 & $\fr{-4.9}$ \\
+\hline
+\rowcolor{mygray}
+\multicolumn{13}{c}{{\textit{Medium Token Pruning} \ $\fg{(\downarrow 60\%)}$}} \\ 
+Random 
+& 26.5 & 81.8 & 69.3 & 77.2 & \textbf{99.2} & \textbf{72.5} & 34.4 & 44.9 & 28.3 & 99.3 & 63.3 & $\fr{-4.5}$ \\
+FastV 
+& 25.7 & 71.8 & 0.0 & \textbf{78.7} & 98.3 & 71.0 & 34.4 & \textbf{51.1} & 25.4 & 99.3 & 55.6 & $\fr{-12.2}$ \\
+Frame 
+& \textbf{27.6} & \textbf{83.8} & \textbf{82.2} & 78.4 & \textbf{99.2} & \textbf{71.3} & \textbf{35.1} & 39.3 & \textbf{25.9} & 99.3 & \textbf{64.2} & $\fr{-3.6}$ \\
+\textbf{\ours{}} 
+& 26.7 & 74.9 & 0.0 & \textbf{78.7} & 99.2 & 70.7 & 33.7 & 49.4 & 27.3 & \textbf{99.5} & 56.0 & $\fr{-11.8}$ \\
+\hline
+\rowcolor{mygray}
+\multicolumn{13}{c}{{\textit{Extreme Token Pruning} \ $\fg{(\downarrow 90\%)}$}} \\ 
+Random 
+& \textbf{28.0} & 65.5 & 0.0 & 76.4 & \textbf{99.2} & 68.9 & 33.3 & 44.4 & 27.1 & \textbf{99.4} & 54.2 & $\fr{-13.6}$ \\
+FastV 
+& 25.3 & 64.3 & 1.8 & 75.2 & 96.7 & 64.5 & 33.3 & 46.1 & \textbf{30.6} & 99.3 & 53.7 & $\fr{-14.1}$ \\
+Frame 
+& \textbf{27.4} & \textbf{66.1} & 0.0 & 73.2 & \textbf{99.2} & \textbf{66.2} & 33.3 & 43.3 & 24.8 & 99.3 & 53.3 & $\fr{-14.5}$ \\
+\textbf{\ours{}} 
+& 26.9 & 65.5 & 0.0 & \textbf{76.0} & 98.3 & 67.1 & \textbf{33.3} & \textbf{50.0} & 25.9 & 99.0 & \textbf{54.2} & $\fr{-13.6}$ \\
+\bottomrule[1.5pt]
+\end{tabular}%
+} % end resizebox
+
+\vspace{-1mm}
+\label{tab:qwen7b_audiomarathon}
+\vspace{-2mm}
+\end{table*}

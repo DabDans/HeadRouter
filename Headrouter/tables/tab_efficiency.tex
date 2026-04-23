@@ -1,0 +1,47 @@
+\begin{table}[t]
+\caption{Inference efficiency on AudioMarathon (Qwen2.5-Omni-3B). Latency (ms) is per-sample median on RACE (short audio) and Librispeech (long audio). Peak GPU memory in MB. r: pruning ratio.}
+\label{tab:efficiency}
+\centering
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{0.85}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l c rr rr}
+\toprule
+\multirow{2}{*}{\textbf{Method}} & \multirow{2}{*}{\textbf{$r$}}
+& \multicolumn{2}{c}{\textbf{Latency P50 (ms)}}
+& \multicolumn{2}{c}{\textbf{Peak Mem (MB)}} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6}
+& & \textbf{RACE} & \textbf{Libri.} & \textbf{RACE} & \textbf{Libri.} \\
+\midrule
+\rowcolor{gray!10}
+\multicolumn{6}{l}{\textit{No Pruning}} \\
+Unpruned & -- & \multicolumn{2}{c}{--} & \multicolumn{2}{c}{--} \\
+\midrule
+\rowcolor{gray!10}
+\multicolumn{6}{l}{\textit{Retain 70\% Tokens}} \\
+FastV & 0.3 & 226 & 32\,137 & 15\,413 & 15\,999 \\
+DART & 0.3 & 298 & 41\,808 & 10\,420 & 10\,472 \\
+Frame & 0.3 & 219 & 34\,855 & 10\,416 & 10\,471 \\
+\rowcolor{oursblue}
+\textbf{\ours{}} & 0.3 & \textbf{243} & \textbf{46\,842} & \textbf{10\,449} & \textbf{10\,495} \\
+\midrule
+\rowcolor{gray!10}
+\multicolumn{6}{l}{\textit{Retain 40\% Tokens}} \\
+FastV & 0.6 & 183 & 24\,110 & 15\,413 & 15\,999 \\
+DART & 0.6 & 267 & 34\,721 & 9\,863 & 9\,893 \\
+Frame & 0.6 & 427 & 102\,327 & 9\,864 & 9\,895 \\
+\rowcolor{oursblue}
+\textbf{\ours{}} & 0.6 & \textbf{239} & \textbf{41\,901} & \textbf{9\,887} & \textbf{9\,916} \\
+\midrule
+\rowcolor{gray!10}
+\multicolumn{6}{l}{\textit{Retain 10\% Tokens}} \\
+FastV & 0.9 & 176 & 3\,386 & 15\,413 & 15\,999 \\
+DART & 0.9 & 465 & 11\,129 & 9\,645 & 9\,676 \\
+Frame & 0.9 & 159 & 48\,333 & 9\,679 & 9\,748 \\
+\rowcolor{oursblue}
+\textbf{\ours{}} & 0.9 & \textbf{160} & \textbf{15\,623} & \textbf{9\,725} & \textbf{9\,758} \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{-4mm}
+\end{table}

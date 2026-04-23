@@ -1,0 +1,103 @@
+\begin{table*}[!t]
+
+\caption{Cross-model performance on AudioMarathon with Qwen2.5-Omni-3B, Qwen2.5-Omni-7B, and Phi-4-Multimodal across token pruning methods at three retention ratios. F1-score (0--100) is reported for all tasks except ASR, which is Word Accuracy Rate (WAR). Vanilla Avg.\ set to 100\%; other Avg.\ shown as \% of Vanilla. Best Avg.\ per ratio in \textbf{bold}.}
+
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.6}
+\vspace{-3mm}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{w{l}{3cm}| w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm} w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm} |w{c}{1.5cm}|w{c}{1.5cm}}
+\toprule[1.5pt]
+\multirow{2}{*}{\textbf{Method}} 
+& \multicolumn{3}{c}{\textbf{Semantic}} 
+& \multicolumn{6}{c|}{\textbf{Acoustic}} 
+& \multirow{2}{*}{\textbf{Avg.}} & \multirow{2}{*}{\textbf{Diff.}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-10}
+& $SER$ & $SCR$ & $ASR$ & $SED$ & $MC$ & $ASC$ & $ER$ & $SAR$ & $SGR$ \\ \midrule
+
+%% ═════════════════════ Qwen2.5-Omni-3B ═════════════════════
+\rowcolor{gray!12}
+Qwen2.5-Omni-3B & \multicolumn{11}{c}{\textit{Upper Bound, All Tokens (100\%)}} \\
+Vanilla & 25.2 & 82.3 & {94.7} & {70.2} & {97.4} & {69.3} & 39.6 & 29.1 & 97.2 & 100.0\% & -- \\
+\rowcolor{gray!12}
+Qwen2.5-Omni-3B & \multicolumn{11}{c}{\textit{Retain 70\% Tokens ($\downarrow$ 30\%)}} \\
+Random & 26.5 & 80.3 & 88.4 & 71.1 & 97.5 & 69.7 & \textbf{38.4} & 28.6 & 95.7 & 98.5\% & $-1.5\%$ \\
+FastV~\scriptsize{(ECCV24)} & 18.7 & 68.2 & 76.3 & 61.3 & 98.4 & 57.2 & 31.1 & 17.3 & 97.5 & 86.9\% & $-13.1\%$ \\
+DART~\scriptsize{(EMNLP25)} & 23.2 & 74.2 & 81.4 & 73.1 & 97.6 & \textbf{72.5} & 37.1 & 23.0 & 48.7 & 87.8\% & $-12.2\%$ \\
+Frame~\scriptsize{(2026.1)} & 26.8 & 80.9 & 92.2 & 70.5 & 98.5 & 70.2 & 36.4 & \textbf{31.4} & 96.7 & 99.9\% & $-0.1\%$ \\
+\textbf{\ours{}} & \textbf{28.8} & \textbf{82.9} & \textbf{96.8} & \textbf{73.6} & \textbf{100.0} & 69.4 & 34.3 & 30.6 & \textbf{99.4} & \textbf{101.8\%} & $\textbf{+1.8\%}$ \\
+\rowcolor{gray!12}
+Qwen2.5-Omni-3B & \multicolumn{11}{c}{\textit{Retain 40\% Tokens ($\downarrow$ 60\%)}} \\
+Random & 24.2 & 75.3 & 59.7 & 68.7 & 95.8 & 68.3 & 37.9 & 27.2 & 93.5 & 91.1\% & $-8.9\%$ \\
+FastV~\scriptsize{(ECCV24)} & 18.0 & 63.8 & 39.2 & 60.5 & 97.5 & 57.8 & 28.6 & 17.1 & 95.3 & 79.0\% & $-21.0\%$ \\
+DART~\scriptsize{(EMNLP25)} & 23.1 & 64.6 & 62.8 & 71.9 & 99.1 & \textbf{73.4} & 37.6 & 28.1 & 46.0 & 83.8\% & $-16.2\%$ \\
+Frame~\scriptsize{(2026.1)} & 25.6 & 75.3 & 82.2 & 69.0 & \textbf{100.0} & 68.3 & \textbf{38.6} & 28.3 & 91.0 & 95.7\% & $-4.3\%$ \\
+\textbf{\ours{}} & \textbf{29.6} & \textbf{81.8} & \textbf{88.8} & \textbf{72.8} & \textbf{100.0} & 67.8 & 30.9 & \textbf{30.2} & \textbf{99.6} & \textbf{99.4\%} & $\textbf{-0.6\%}$ \\
+\rowcolor{gray!12}
+Qwen2.5-Omni-3B & \multicolumn{11}{c}{\textit{Retain 10\% Tokens ($\downarrow$ 90\%)}} \\
+Random & 24.0 & 58.1 & 0.0 & 65.9 & 97.6 & 60.0 & 41.8 & 17.1 & 84.3 & 74.3\% & $-25.7\%$ \\
+FastV~\scriptsize{(ECCV24)} & 16.8 & 54.9 & 3.5 & 65.2 & 95.9 & 55.9 & 32.7 & 14.8 & 86.5 & 70.5\% & $-29.5\%$ \\
+DART~\scriptsize{(EMNLP25)} & 17.3 & 54.1 & \textbf{62.9} & 66.8 & 99.1 & \textbf{69.3} & \textbf{42.6} & 22.1 & 52.8 & 80.5\% & $-19.5\%$ \\
+Frame~\scriptsize{(2026.1)} & 22.8 & 58.2 & 0.0 & 64.5 & 95.0 & 60.9 & 41.1 & 18.1 & 87.0 & 74.0\% & $-26.0\%$ \\
+\textbf{\ours{}} & \textbf{29.2} & \textbf{63.0} & 5.4 & \textbf{67.7} & \textbf{99.2} & 63.2 & 34.3 & \textbf{29.3} & \textbf{96.5} & \textbf{80.7\%} & $\textbf{-19.3\%}$ \\
+\midrule
+
+%% ═════════════════════ Qwen2.5-Omni-7B ═════════════════════
+\rowcolor{gray!12}
+Qwen2.5-Omni-7B & \multicolumn{11}{c}{\textit{Upper Bound, All Tokens (100\%)}} \\
+Vanilla & 26.3 & 85.1 & {98.1} & {78.4} & {100.0} & {72.2} & 53.4 & 21.4 & 98.0 & 100.0\% & -- \\
+\rowcolor{gray!12}
+Qwen2.5-Omni-7B & \multicolumn{11}{c}{\textit{Retain 70\% Tokens ($\downarrow$ 30\%)}} \\
+Random & 27.4 & 87.0 & 91.5 & 78.7 & 98.3 & 72.5 & 44.4 & 30.3 & \textbf{99.5} & 99.4\% & $-0.6\%$ \\
+FastV~\scriptsize{(ECCV24)} & \textbf{27.6} & 83.4 & 55.3 & 77.6 & 99.2 & 73.0 & \textbf{47.2} & 27.4 & 99.4 & 93.3\% & $-6.7\%$ \\
+DART~\scriptsize{(EMNLP25)} & 26.5 & 84.0 & 86.2 & 79.1 & 99.2 & \textbf{73.6} & 44.9 & 29.0 & 99.3 & 98.3\% & $-1.7\%$ \\
+Frame~\scriptsize{(2026.1)} & \textbf{27.6} & \textbf{87.1} & 94.9 & \textbf{79.5} & 99.2 & 71.7 & 41.6 & 29.2 & \textbf{99.5} & 99.6\% & $-0.4\%$ \\
+\textbf{\ours{}} & 25.9 & 86.8 & \textbf{95.2} & 78.0 & \textbf{99.2} & 73.2 & 43.3 & \textbf{50.9} & \textbf{99.5} & \textbf{103.0\%} & $\textbf{+3.0\%}$ \\
+\rowcolor{gray!12}
+Qwen2.5-Omni-7B & \multicolumn{11}{c}{\textit{Retain 40\% Tokens ($\downarrow$ 60\%)}} \\
+Random & 26.5 & 81.8 & 69.3 & 77.2 & 99.2 & 72.5 & 44.9 & 28.3 & 99.3 & 94.7\% & $-5.3\%$ \\
+FastV~\scriptsize{(ECCV24)} & 25.7 & 71.8 & 0.0 & 78.7 & 98.3 & 71.0 & 51.1 & 25.4 & 99.3 & 82.4\% & $-17.6\%$ \\
+DART~\scriptsize{(EMNLP25)} & \textbf{29.0} & 76.2 & 46.6 & 76.4 & 99.2 & \textbf{73.5} & \textbf{47.2} & 24.3 & 97.9 & 90.2\% & $-9.8\%$ \\
+Frame~\scriptsize{(2026.1)} & 27.6 & \textbf{83.8} & 82.2 & \textbf{78.4} & \textbf{99.2} & 71.3 & 39.3 & 25.9 & \textbf{99.3} & 95.9\% & $-4.1\%$ \\
+\textbf{\ours{}} & 28.0 & 80.4 & \textbf{64.3} & \textbf{78.7} & \textbf{99.2} & 72.2 & 43.8 & \textbf{51.0} & \textbf{99.7} & \textbf{97.6\%} & $\textbf{-2.4\%}$ \\
+\rowcolor{gray!12}
+Qwen2.5-Omni-7B & \multicolumn{11}{c}{\textit{Retain 10\% Tokens ($\downarrow$ 90\%)}} \\
+Random & 28.0 & \textbf{65.5} & 0.0 & 76.4 & \textbf{99.2} & 68.9 & 44.4 & 27.1 & \textbf{99.4} & 80.4\% & $-19.6\%$ \\
+FastV~\scriptsize{(ECCV24)} & 25.3 & 64.3 & 1.8 & 75.2 & 96.7 & 64.5 & 46.1 & 30.6 & 99.3 & 79.7\% & $-20.3\%$ \\
+DART~\scriptsize{(EMNLP25)} & \textbf{31.6} & \textbf{65.5} & 0.0 & 71.3 & 98.3 & 65.3 & 41.6 & 20.5 & 73.4 & 73.8\% & $-26.2\%$ \\
+Frame~\scriptsize{(2026.1)} & 27.4 & 66.1 & 0.0 & 73.2 & \textbf{99.2} & 66.2 & 43.3 & 24.8 & 99.3 & 78.9\% & $-21.1\%$ \\
+\textbf{\ours{}} & 26.9 & 64.2 & \textbf{0.0} & \textbf{72.8} & \textbf{99.2} & \textbf{68.1} & \textbf{46.1} & \textbf{49.0} & 99.1 & \textbf{83.1\%} & $\textbf{-16.9\%}$ \\
+\midrule
+
+%% ═════════════════════ Phi-4-Multimodal ═════════════════════
+\rowcolor{gray!12}
+Phi-4-Multimodal & \multicolumn{11}{c}{\textit{Upper Bound, All Tokens (100\%)}} \\
+Vanilla & 18.4 & 69.3 & {92.7} & 55.1 & 46.7 & 23.4 & 27.3 & 26.6 & 91.1 & 100.0\% & -- \\
+\rowcolor{gray!12}
+Phi-4-Multimodal & \multicolumn{11}{c}{\textit{Retain 70\% Tokens ($\downarrow$ 30\%)}} \\
+Random & 18.4 & 67.5 & 49.1 & 31.4 & 39.8 & 30.2 & \textbf{31.0} & 24.5 & 93.6 & 85.4\% & $-14.6\%$ \\
+FastV~\scriptsize{(ECCV24)} & 18.3 & 64.0 & 43.9 & 33.2 & 40.6 & 29.6 & 29.1 & 25.7 & 92.9 & 83.6\% & $-16.4\%$ \\
+DART~\scriptsize{(EMNLP25)} & 16.8 & \textbf{67.6} & 57.2 & \textbf{54.5} & \textbf{46.1} & \textbf{31.8} & 28.6 & 27.1 & 91.6 & 93.4\% & $-6.6\%$ \\
+Frame~\scriptsize{(2026.1)} & 17.7 & 64.4 & \textbf{63.4} & 31.4 & 32.6 & 29.0 & \textbf{31.0} & 27.4 & 92.4 & 86.4\% & $-13.6\%$ \\
+\textbf{\ours{}} & \textbf{24.7} & 67.0 & 51.0 & 53.5 & 42.5 & 29.4 & 29.2 & \textbf{32.8} & \textbf{94.5} & \textbf{94.2\%} & $\textbf{-5.8\%}$ \\
+\rowcolor{gray!12}
+Phi-4-Multimodal & \multicolumn{11}{c}{\textit{Retain 40\% Tokens ($\downarrow$ 60\%)}} \\
+Random & 18.7 & 61.6 & 7.9 & 30.3 & 27.4 & \textbf{30.6} & 29.4 & 20.5 & 91.2 & 70.5\% & $-29.5\%$ \\
+FastV~\scriptsize{(ECCV24)} & 26.1 & 52.8 & 0.0 & 32.5 & 28.2 & 30.3 & 28.0 & 22.2 & 89.4 & 68.7\% & $-31.3\%$ \\
+DART~\scriptsize{(EMNLP25)} & 18.0 & 61.1 & \textbf{23.7} & \textbf{53.9} & \textbf{44.8} & 25.4 & 29.4 & 24.4 & 88.0 & 81.8\% & $-18.2\%$ \\
+Frame~\scriptsize{(2026.1)} & 23.8 & 59.0 & 23.3 & 31.1 & 28.5 & 30.0 & \textbf{30.1} & 22.3 & 87.8 & 74.5\% & $-25.5\%$ \\
+\textbf{\ours{}} & \textbf{26.9} & \textbf{61.8} & 14.6 & 52.0 & 44.2 & 29.6 & 29.8 & \textbf{29.1} & \textbf{91.3} & \textbf{84.0\%} & $\textbf{-16.0\%}$ \\
+\rowcolor{gray!12}
+Phi-4-Multimodal & \multicolumn{11}{c}{\textit{Retain 10\% Tokens ($\downarrow$ 90\%)}} \\
+Random & 18.7 & 35.3 & 0.0 & 29.3 & 20.6 & 29.6 & \textbf{33.4} & 11.1 & 67.5 & 54.5\% & $-45.5\%$ \\
+FastV~\scriptsize{(ECCV24)} & 23.4 & 43.0 & 0.0 & 27.6 & 30.1 & 29.3 & 24.9 & 17.3 & \textbf{82.9} & 61.7\% & $-38.3\%$ \\
+DART~\scriptsize{(EMNLP25)} & 16.8 & 49.3 & 0.0 & \textbf{52.0} & 40.2 & 24.4 & 27.4 & 18.6 & 77.2 & 67.9\% & $-32.1\%$ \\
+Frame~\scriptsize{(2026.1)} & 24.6 & 36.8 & 0.0 & 28.4 & 25.0 & 28.1 & 30.1 & 12.1 & 66.6 & 55.9\% & $-44.1\%$ \\
+\textbf{\ours{}} & \textbf{25.7} & \textbf{51.5} & \textbf{0.2} & 44.5 & \textbf{40.8} & \textbf{29.8} & 28.7 & \textbf{29.4} & 73.8 & \textbf{71.9\%} & $\textbf{-28.1\%}$ \\
+\bottomrule[1.5pt]
+\end{tabular}%
+}
+\label{tab:pruning_comparison_results_qwen}
+\vspace{-4mm}
+\end{table*}

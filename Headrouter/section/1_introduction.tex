@@ -1,0 +1,120 @@
+\definecolor{mygreen}{RGB}{152,190,118}
+\definecolor{caption_orange}{RGB}{214,169,109}
+\definecolor{caption_green}{RGB}{159,200,148}
+%效率标题
+\section{Introduction}
+\label{sec:intro}
+Large Audio-Language Models (LALMs)~\citep{cui2025recent,tang2023salmonn,xu2025qwen3,goel2025audio}
+have recently emerged as a powerful paradigm for general-audio understanding.
+By directly coupling an audio encoder with a pretrained Large Language Model (LLM) via a lightweight projection module, LALMs achieve joint modeling of complex acoustic cues and deep linguistic meaning~\citep{abouelenin2025phi,xu2025qwen3,goel2025audio}. This end-to-end design bypasses the bottlenecks associated with traditional, rigid cascade systems such as ASR (Automatic Speech Recognition)-to-text pipelines~\citep{radford2023robust,zhang2023speechgpt}, enabling richer interaction between modalities. However, this advancement comes at a steep computational cost: processing long audio inputs generates massive token sequences, leading to prohibitive prefilling latency and excessive KV-cache memory footprints during inference. This severe efficiency bottleneck sharply limits the practical deployment of LALMs for long-context applications~\citep{xiao2023efficient,liu2025mixing,ghosh2025audio,liu2025shifting}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/task_overview_heat_1.pdf}
+  \caption{Overview of the audio task categories evaluated in this work. \textcolor{orange}{Left:} acoustic tasks. \textcolor{mygreen}{Right:} semantic tasks.}
+  \vspace{-4mm}
+  \label{fig:task-overview}
+  \Description{Overview schematic of the heterogeneous audio tasks evaluated.}
+\end{figure}
+
+%两个问题一个答案
+
+%ranging from, such as....
+
+%Figure 1 修改，加图,表示head激活情况，caption加结论
+
+
+%介绍之前的工作不要太长，回答postion问题但不当作contribution
+
+%逻辑：Vision--Audio,以前的token prune用所有的head均的去选. audio head不是全模态一样，挑选audio head，更精细化的去选head.不过度的引用sparsemm
+
+%prior work:one fits all 改成我们首先在音频上做了head-wise的....
+%Audio token pruning is a natural remedy to mitigate this issue.
+%补一句忽视了不同head对音频模态感知能力的差异
+% 旭洋：如果是我写的话，我会说解决上述效率问题的有效方案应该是通过directly reduce 冗余的long-context audio sequence，即通过audio token compression的手段来to mitigate this issue.
+% ps：建议先说token compression，因为pruning和merging都属于token compression，你下面引的bolya2023token就属于token merging，我建议你说token compression (\textit{e.g.}, token pruning and token merging)
+% Despite these efforts, previous pruning techniques generally presume that all attention heads share equal responsibility for interpreting audio.
+% Nevertheless, when directly applying existing compressing strategies, which largely adapted from the vision domain~\citep{chen2024image,bolya2023token,he2025audiomarathon} to audio, several modality-specific limitations emerge. 
+% 旭洋：全文最好不要有"---"，";"，即破折号和分号，这样不专业，而且AI写作痕迹严重。沛泽：111
+% As the simplest baseline, pruning token randomly is inherently unstable, risking the loss of sparse but critical semantic data~\citep{wen-etal-2025-stop,he2025audiomarathon}. 
+% A more common strategy is to assign an importance score to each token and prune the least important ones during inference~\citep{chen2024image,zhangsparsevlm}.
+% %First, random pruning is inherently unstable, risking the loss of sparse but critical semantic data.
+% % 旭洋：不要直接就说random pruning (\textit{i.e.}, randomly 删除一些audio tokens)，应该说一个最简单的baseline，random pruning存在xxx的问题，因为别人不一定知道啥叫random pruning 沛泽：111
+% However, standard attention-based pruning methods, such as FastV~\citep{chen2024image}, exhibit strong positional bias in audio, over-prioritizing specific temporal regions rather than informative content~\citep{wen-etal-2025-stop}. 
+% % 旭洋：建议引DART论文，不然你这个结论没有ref支撑
+% Another time-relevant method is uniform frame subsampling, which keeps tokens at fixed temporal intervals. Although this strategy is temporally stable, it is content-blind, allocating equal computational budget to informative speech-dense segments and low-information regions, including noise and silence~\citep{he2025audiomarathon}.
+% % 旭洋：这里也是，你得简单一句话说明啥叫uniform frame subsampling，然后如果有工作说明了这个道理，你也得cite一下 111
+% These limitations suggest that effective audio token pruning must be \textbf{both position-robust and content-adaptive}.
+% 旭洋：我给你加粗一下，这个写得还可以，可以突出重点。111
+
+%标定放最前面,imp,讲清楚,美观程度,整个图优化下
+
+%字体太小
+%However, we found different attention heads possess varying head behavior for audio signals, as shown in Figure~\ref{fig:tsne} and Figure~\ref{fig:selectivity-heatmap}. 
+%我们发现不同的head对不同领域问题的audio token关注程度不同。具体而言，针对音频任务存在的天然异质性，我们需要提出同样异质的任务关联token pruning策略。
+% 旭洋：你得加一些参考文献，比如semantic understanding~\cite{一些这块的bench}，automatic speech recognition和后面那个也是。 111
+% Critically, our analysis reveals that these task families rely on vastly different attention-head behaviors: semantic tasks typically require broad, collaborative usage across many heads, whereas acoustic tasks depend heavily on a sparse set of highly selective heads (Figure~\ref{fig:selectivity-heatmap})~\citep{wang2025sparsemm}. 111
+% 旭洋：这块的逻辑没啥问题，但是我建议你先把这个结论给个间接的表达，比如“异构注意力头部激活值差异”？总之，你给个简洁的定义，然后通过\textbf{\textit{}}这种格式强调一下，然后再像你后面的句子一样（these task families rely）解释这个结论具体指的是啥，这样有论文更有层次感。
+% Consequently, pruning quality is not merely about which tokens are selected, but fundamentally about how head contributions are weighted when scoring token importance. Prior head-aware designs~\citep{wang2025sparsemm} remain unsatisfactory; a single fixed head-weight profile is insufficient for heterogeneous inputs, while maintaining multiple static profiles per sample complicates deployment and is computationally wasteful.
+% Consequently, pruning quality is determined not only by which tokens are retained, but also by how attention-head contributions are weighted when estimating token importance. However, existing head-aware pruning methods often fall into two unsatisfactory extremes. 
+
+% 旭洋：感觉喷的力度不够，就是没让人感觉这个问题非常严重，你更应该想办法围绕audio、speech的特点来上升问题的高度。
+To mitigate this problem, recent studies have introduced token compression methods that directly reduce the number of audio redundant tokens~\citep{bhati2025towards,he2025audiomarathon}. Existing research on audio token compression can be mainly classified into three principal categories: similarity-based, temporal-based, and attention-based approaches~\citep{chen2024image,bhati2025towards}. Similarity-based~\citep{wen-etal-2025-stop,he2025audiomarathon} techniques identify and prune redundant token regions by computing similarity across audio embeddings. However, these approaches tend to mistakenly discard similar yet meaningful information within the audio, causing misunderstandings. Temporal-based subsampling methods~\citep{he2025audiomarathon}, simply operating in a context-agnostic manner. Meanwhile, they retain an excessive amount of background noise, while entirely disregarding user instructions. Attention-based methods~\citep{bhati2025towards,chen2024image}, in turn, derive token importance scores from attention weights. These approaches typically presuppose equal contribution from all attention heads to various audio tasks and simply use an arithmetic average weight over all heads, overlooking the differences in the capabilities of each attention head in audio scene.
+
+In terms of audio scene, our analysis identifies \textbf{\textit{three fundamental issues}} overlooked by existing pruning methods: \textbf{\textit{(1) distinct task heterogeneity}}. Audio scene contains a diverse range of tasks, as illustrated in Figure~\ref{fig:task-overview}, ranging from semantic understanding~\citep{wang2025mmsu,yang2025sakura,kumar2025mmau}, including automatic speech recognition~\citep{panayotov2015librispeech}, to acoustic analysis, including event detection~\citep{serizel2020sound} and speaker identification~\citep{chengvoxdialogue,kumar2025mmau}. \textbf{\textit{(2) head-behavior heterogeneity}}. When processing different audio signals, as shown in Figure~\ref{fig:tsne} and Figure~\ref{fig:selectivity-heatmap}, attention heads inherently exhibit distinct importance depending on the specific domain of the problem. During our investigation into these head behaviors, we discovered a profound difference in head-weight distributions between \textbf{\textit{semantic and acoustic tasks}}. \textbf{\textit{(3) lack of audio nature awareness}}. FastV~\citep{chen2024image} exhibits severe positional bias, retaining tokens at the tail while discarding earlier segments. Frame~\citep{he2025audiomarathon} subsampling is content-blind, unable to distinguish voiced speech from silence. From the pruning results of oracle, which yields a natural pattern of audio, revealing that pruning must be audio-aware, adapting to voice structure rather than positional heuristics or uniform sampling.
+
+
+%Figure 2 设计逻辑改变,
+
+
+%Figure 3 tu
+% Critically, our analysis reveals a form of \textbf{\textit{task-dependent head-behavior heterogeneity}} across audio tasks. That is, different task families activate and rely on attention heads in markedly different ways: semantic tasks typically require broad, collaborative usage across many heads, whereas acoustic tasks depend more heavily on a sparse set of highly selective heads, as shown in Figure~\ref{fig:selectivity-heatmap}. Figure~\ref{fig:compare-local} also reflects the demands of heterogeneous audio tasks on AudioMarathon~\citep{he2025audiomarathon}: semantic tasks perform better when utilizing semantic weights compared to acoustic weights, while acoustic tasks achieve superior performance using acoustic weights over semantic ones when pruning 60\% and 90\% of tokens. 
+Based on the issues analyzed above, we argue that audio tasks are inherently heterogeneous (issue 1), a one-size-fits-all pruning strategy is unsuitable to handle certain task families, as evidenced by Figure~\ref{fig:compare-local} on AudioMarathon~\citep{he2025audiomarathon}. Notably, \textbf{\textit{issue (2) offers a natural remedy}}: since attention heads already exhibit task-dependent behavior, their heterogeneous activation patterns can serve as an intrinsic signal for adaptive head-weight routing, enabling the pruning strategy to dynamically match the demands of each task. Furthermore, beyond task-adaptive head weighting, effective pruning must also be audio-aware (issue 3). As illustrated in Figure~\ref{fig:oracle-r06}, the oracle retains only voiced segments in a sparse, non-uniform pattern, fundamentally different from any positional or temporal heuristic. Taken together, these observations motivate a strategy that leverages \textit{\textbf{head-behavior heterogeneity}} for \textit{\textbf{task-adaptive}} routing, while simultaneously achieving \textit{\textbf{audio-aware}} token selection.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/compare_local.pdf}
+  \vspace{-2mm}
+  \caption{Comparisons on performance of semantic and acoustic tasks for two head weight profiles: \textcolor{caption_orange}{acoustic profile} is weight for token pruning on acoustic tasks, \textcolor{caption_green}{semantic profile} is weight for token pruning on semantic tasks, demonstrating different kinds of tasks require proper profiles.}
+  \label{fig:compare-local}
+  \vspace{-4mm}
+  \Description{Bar chart showing performance advantage of semantic over acoustic head-weight profiles across tasks at two pruning ratios.}
+
+\end{figure}
+
+To address these challenges, we introduce \textbf{\ours{}}, a training-free, per-sample dynamic head-weight routing method for robust and adaptive audio token pruning. Our method operates by first computing an entropy-based \textit{selectivity} score for each head to measure how concentrated its attention is over audio tokens. The standard deviation of it across all heads then serves as a compact routing signal that captures whether the input is semantic-like {\textit{(low)}} or acoustic-like \textit{(high)}. Based on this signal, \ours{} performs Gaussian soft mixing over three pre-calibrated distinct head-weight profiles: semantic, uniform, and acoustic, producing a continuously head-weight profile for final token scoring. This continuous and smooth routing strategy preserves task-critical information.
+
+We evaluate \ours{} across two massive, comprehensive benchmarks: AudioMarathon~\citep{he2025audiomarathon} and MMAU-Pro~\citep{kumar2025mmau}. Experiments demonstrate that \ours{} consistently matches or outperforms strong fixed-profile and other state-of-the-art pruning baselines, with constant performance gains observed under aggressive pruning ratios across benchmarks. These results highlight that input-adaptive head routing is a practical and effective principle.
+
+Our primary contributions are summarized as follows:
+\begin{itemize}[leftmargin=*, itemsep=0pt, parsep=0pt, topsep=0pt]
+\item \textbf{Semantic–acoustic head divergence.} We provide an in-depth analysis of head-behavior heterogeneity across diverse audio tasks, characterizing a clear semantic-acoustic divergence.
+\item \textbf{Audio-adaptive routing.} We introduce \ours{}, a novel training-free dynamic routing mechanism based on no-RoPE selectivity statistics and Gaussian soft profile mixing.
+\item \textbf{Performance-enhancing compression.} Across multiple benchmarks and models, \ours{} are able to exceed the unpruned baseline when removing 30\% of audio tokens. For instance, \textbf{+1.2} points and \textbf{+2.1} points on the AudioMarathon~\citep{he2025audiomarathon} average for Qwen2.5-Omni-3B and Qwen2.5-Omni-7B respectively, while all competing methods suffer clear degradation. 
+
+
+\end{itemize}
+%\vspace{-1mm}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/oracle_vs_methods_r0.6.pdf}
+  \vspace{-6mm}
+  \caption{\textbf{Selected tokens} on 3 samples with different methods. The oracle result is obtained by token with higher energy.}
+  \label{fig:oracle-r06}
+  \Description{Bar chart comparing HeadRouter against oracle routing and other pruning methods at ratio 0.6 across AudioMarathon tasks.}
+  \vspace{-4mm}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/method.pdf}
+ \caption{Overview of \ours{}. A QK probe at layer $M$ extracts the selectivity spread ($\spr$) from tokens processed by preceding layers. This spread is fed into a radial basis function (RBF) kernel, $\exp\!\bigl(-\lVert s - \mu_k \rVert^2 / 2\sigma^2\bigr)$
+, where each $\mu_k$ anchors a profile center and the normalized kernel outputs serve as mixing weights.}
+  \label{fig:overview}
+  \Description{System diagram showing the \ours{} pipeline with
+    Qwen2.5-Omni.}
+
+\end{figure*}
+
+
+

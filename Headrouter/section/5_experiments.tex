@@ -1,0 +1,158 @@
+
+\input{tables/tab_main_results}
+\input{tables/tab_mmaupro_results}
+\section{Experiments}
+\label{sec:experiments}
+
+
+\subsection{Experimental Setup}
+%实验结果
+%Model 和 Benchmark Implemention details
+\textbf{Evaluation benchmarks.} We evaluate on two complementary benchmarks. (1)~AudioMarathon~\citep{he2025audiomarathon} covers a diverse set of audio understanding tasks. Following our analysis setup, we group the tasks discussed in this work into three categories: semantic tasks, including Automatic Speech Recognition (ASR) and Speech Entity Recognition (SER); acoustic tasks, including Music Classifier (MC), Audio Scene Classifier (ASC), Sound Event Detection (SED), Emotion Recognition (ER), Speaker Age Recognition (SAR), and Speaker Gender Recognition (SGR). (2)~MMAU-Pro~\citep{kumar2025mmau} provides a challenging multiple-choice benchmark for broad audio understanding. It spans five audio domains, namely Speech, Voice Chat, Sound, Music, and Spatial Audio, and contains a total of 2{,}567 questions. For the purpose of analysis, we further group these domains into two broader categories: a semantic group, consisting of Speech and Voice Chat (VC), and an acoustic group, consisting of Sound, Music, and Spatial Audio (SA). Under this partition, MMAU-Pro contains 751 semantic questions and 1{,}816 acoustic questions. 
+
+
+
+\noindent \textbf{Comparison methods and models.} We evaluate at pruning ratios r$ \in \{0.3, 0.6, 0.9\}$ and compare \ours{} against four competitive baselines: the unpruned full model, Random token pruning, FastV~\citep{chen2024image}, DART~\citep{wen-etal-2025-stop}, and Frame~\citep{he2025audiomarathon}. Our main experiments are conducted on Qwen2.5-Omni-3B~\citep{qwen2.5-omni}. We further report results on Qwen2.5-Omni-7B~\citep{qwen2.5-omni} and Phi-4-Multimodal~\citep{abouelenin2025phi} to evaluate cross-model transfer. For analysis, we also consider fixed-profile variants based on $\mathbf{w}^{\mathrm{sem}}$ and $\mathbf{w}^{\mathrm{aco}}$, whose results are shown in~\ref{fig:ablation_bar}.
+
+
+\noindent \textbf{Implementation setup.} Following common practice in audio token-pruning pipelines, we apply pruning at the second audio layer ($M{=}2$). In preliminary experiments, pruning at the first layer caused substantially larger performance drops, suggesting that the earliest audio representations are still too fragile for aggressive compression. \ours{} uses the no-RoPE QK probe from the preceding layer $M{-}1$ for both token importance scoring and routing. The Gaussian kernel centers $\mu_k$ are estimated from calibration statistics collected on a small held-out set, using only 10 samples per category from the AudioMarathon development split. The bandwidth $\sigma_G$ is selected from the same calibration procedure. Notably, our experiments show that this lightweight calibration is sufficient: increasing the calibration set to 50\% of the development split changes the final routing parameters by less than 5\%, confirming that the selectivity statistics converge quickly with very few samples. For evaluation metrics, we report \textbf{F1-score} on all multiple-choice and classification tasks to account for potential class imbalance, and \textbf{Word Accuracy Rate} (WAR $= 1 - \text{Word Error Rate (WER)}$) for ASR, so that higher values uniformly indicate better performance across all tasks. Due to the category imbalance in MMAU-Pro, the overall score is computed as a \textbf{sample-weighted average}.
+
+
+
+\subsection{Main Results}
+\label{sec:main-results}
+\input{tables/tab_cross_model_mmaupro}
+Tables~\ref{tab:pruning_comparison_results_qwen} and~\ref{tab:pruning_comparison_results_mmaupro} highlight three consistent trends. (i) On AudioMarathon, \textbf{\ours{}} is the only method that remains the strongest on average across all three pruning ratios on Qwen2.5-Omni-3B, with the clearest margin appearing at medium pruning, where it outperforms the strongest baseline by 2.5 points. (ii) This advantage does not come from a single task: even when DART remains stronger on ASR at extreme pruning, \ours{} preserves a better balance across semantic and acoustic tasks, which leads to the best overall average. (iii) On MMAU-Pro, the same pattern holds: the drop from the unpruned model stays very small at light and medium pruning, and \ours{} still remains ahead of the best baseline by more than 1 point under the most aggressive pruning setting. 
+Taken together, these results support our main claim that adaptive head weighting is especially beneficial when token budgets become tight and a single fixed profile is no longer reliable.
+
+
+
+Figure~\ref{fig:oracle-r06} further compares \ours{} with an oracle reference at pruning ratio r$=0.6$. Here, the oracle reflects token selection that is better aligned with naturally salient high-energy audio segments. \ours{} remains consistently closer to this reference than Frame and FastV across the reported tasks. This result suggests that the proposed method captures informative audio regions more effectively than purely time-uniform selection in Frame and is substantially less affected by the positional bias that limits FastV. 
+
+
+\noindent \textbf{Cross-benchmark generalization on MMAU-Pro.}
+The results on MMAU-Pro further show that our method does not only overfit to AudioMarathon. In particular, \ours{} stays nearly lossless up when pruning 60\% of tokens on Qwen2.5-Omni-3B, while preserving a clear advantage over Frame and FastV. Even when pruning 90\% of tokens, where all methods degrade substantially, \ours{} still keeps the best overall balance. This suggests that the routing signal captures a fairly general distinction between semantic and acoustic audio inputs across different benchmarks, demonstrating the consistent robustness of \ours{}.
+
+
+\noindent \textbf{Cross-model generalization.}
+Notably, \ours{} is especially strong on ASR, a task that is highly sensitive to token selection errors: on Qwen2.5-Omni-3B at r${=}0.6$, it improves ASR performance by 6.6 points over Frame. More broadly, this advantage transfers across model families. On AudioMarathon, \ours{} remains the best overall method on both Qwen2.5-Omni-7B and Phi-4-Multimodal, outperforming the strongest baseline by 1.2--2.4 points and 0.4--2.0 points across pruning ratios, respectively. On MMAU-Pro, the trend is similarly stable for Phi-4-Multimodal, where \ours{} leads by 0.5--0.9 points, while the ranking on Qwen2.5-Omni-7B is tighter. Overall, these results indicate that the benefit of routing is not tied to a single backbone.
+\begin{figure}[t]
+
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig7.pdf}
+  \vspace{-6mm}
+  \caption{Dynamic routing distribution. Average mixing coefficients ($\bar{\alpha}_k$) per task. Stacked components represent Semantic, Uniform, and Acoustic profiles. The router adaptively assigns target profiles to semantic and acoustic tasks.}
+  \vspace{-4mm}
+  \label{fig:routing-dist}
+  \Description{Stacked bar chart showing routing coefficient distribution across AudioMarathon tasks.}
+\end{figure}
+\input{figures/fig_efficiency}
+\input{figures/fig_ablation_bar}
+\subsection{Routing Distribution}
+\label{sec:routing-accuracy}
+
+
+
+%这个图的字体大小改一下
+Figure~\ref{fig:routing-dist} visualizes the average Gaussian routing coefficients $\alpha_k$ across all AudioMarathon tasks, where each stacked bar shows how the router distributes mass among the semantic, uniform, and acoustic profiles for a given task. A higher $\alpha_{\text{sem}}$ component indicates the router judges the input as semantically dominated; a higher $\alpha_{\text{aco}}$ component indicates acoustically dominated behavior.
+
+Two patterns emerge clearly. First, the routing is well-aligned with task semantics: speech-related tasks such as ASR, SER, and SCR are predominantly routed toward $\mathbf{w}^{\mathrm{sem}}$, while acoustic tasks such as SGR, SED, MC, and SAR are routed toward $\mathbf{w}^{\mathrm{aco}}$. This confirms that the selectivity spread $\mathrm{spr}$ introduced in Section~\ref{sec:selectivity} captures the semantic-vs-acoustic distinction effectively from the head-behavior statistics alone, without task labels at inference time.
+
+Second, mixed-nature tasks like Emotion Recognition (ER) receive non-trivial mass on all three profiles simultaneously, producing blended head weights that a hard-threshold assignment cannot express. This continuous interpolation is precisely the advantage of the Gaussian soft routing formulation: instead of committing to a single profile, the router smoothly adjusts the head-weight vector to match the actual head-behavior pattern of each input.
+
+%ratio=0.6下的soft router结果
+\subsection{Ablation Study}
+\label{sec:ablation}
+
+We ablate three key components of \ours{} under different token pruning ratios: the routing strategy, the routing module itself, and the frame-based downsampling stage. The full \ours{} combines Gaussian soft routing, the Frame pre-filter, and the no-RoPE probe. \textit{Hard Threshold} replaces Gaussian soft routing with hard threshold-based discrete profile assignment while keeping the rest of the pipeline unchanged. \textit{w/o Router} removes the routing module entirely, applying uniform head weights with the Frame pre-filter and no-RoPE probe. \textit{w/o Downsampling} removes the Frame pre-filter and relies on routing alone for token selection. This design allows us to isolate the contribution of each component in Figure~\ref{fig:ablation_bar}.
+
+Figure~\ref{fig:ablation_bar} shows three clear trends on both AudioMarathon and MMAU-Pro. First, the full model consistently performs best or remains the most stable across pruning ratios, indicating that the three components are complementary rather than redundant. Second, comparing \ours{} with \textit{Hard Threshold} shows that Gaussian soft routing is more reliable than discrete assignment, especially at higher pruning ratios where hard thresholding becomes more brittle. Third, comparing \ours{} with \textit{w/o Router} confirms that the routing module provides a meaningful gain beyond the no-RoPE probe alone, particularly under aggressive compression. Finally, \textit{w/o Downsampling}, which bypasses the frame-based pre-filter, falls clearly behind \ours{}, demonstrating that the two-stage pipeline—first reducing via temporal downsampling, then refining via adaptive scoring—yields better robustness than routing alone.
+
+
+\subsection{Memory and Performance Trade-off}
+\label{sec:efficiency}
+
+Figure~\ref{fig:efficiency} plots F1-score against peak GPU memory across five AudioMarathon tasks at pruning ratios r$ \in \{0.3, 0.4, \ldots, 0.9\}$. \ours{} consistently occupies the Pareto-optimal region, achieving higher task performance at comparable memory cost ($\sim$10\,GB, same regime as Frame and DART). FastV is omitted due to its much higher memory ceiling (${\sim}15$--$20$\,GB). As the pruning ratio increases, the advantage of \ours{} becomes more pronounced, since adaptive head weighting retains more task-relevant information within the same memory envelope. A similar trend is observed in inference latency: at r${=}0.6$, \ours{} reduces LibriSpeech latency from 102.3\,s to 41.9\,s while improving the average score by 2.5 points, confirming a favorable performance--efficiency trade-off under aggressive compression.
+
+% \section{Experiments}
+% \label{sec:experiments}
+
+% \subsection{Experimental Setup}
+
+% \noindent \textbf{Benchmarks.}
+% We evaluate the proposed method on two complementary benchmarks. AudioMarathon is used as the primary benchmark and contains a diverse set of audio understanding tasks with distinct semantic and acoustic characteristics. MMAU-Pro serves as an external benchmark for validating robustness under a different task composition.
+
+% \noindent \textbf{Models.}
+% Our main experiments are conducted on Qwen2.5-Omni-3B. We further evaluate Qwen2.5-Omni-7B and Phi-4-Multimodal to study cross-model transfer.
+
+% \noindent \textbf{Baselines.}
+% We compare \ours{} with four pruning baselines: Random, Frame, FastV, and DART. Random samples audio tokens uniformly at random. Frame retains tokens at uniform temporal intervals. FastV ranks tokens using decoder attention. DART represents a similarity-based compression baseline. The unpruned model is reported as the Vanilla reference.
+
+% \noindent \textbf{Implementation details.}
+% Unless otherwise stated, pruning is applied at the designated audio pruning layer. For \ours{}, token importance is computed from the no-RoPE text-to-audio QK probe at layer $M-1$, and the final head-weight vector is obtained by Gaussian soft routing over the semantic, uniform weight, and acoustic profiles. The semantic and acoustic profiles are estimated offline from head-ablation statistics, while the uniform weight profile assigns equal weight to all heads. The routing centers are calibrated on a held-out set and then fixed for all downstream evaluations.
+
+% \subsection{Main Results on AudioMarathon}
+% \label{sec:main-results-audiomarathon}
+
+% \input{tables/tab_main_results}
+
+% Table~\ref{tab:pruning_comparison_results_qwen} reports the main results on AudioMarathon. On Qwen2.5-Omni-3B, \ours{} achieves the best average score at all three pruning ratios. The advantage becomes clearer at medium and high pruning rates, where robust token selection is more critical.
+
+% A similar trend is observed on Qwen2.5-Omni-7B. \ours{} again yields the best average score at every pruning ratio. The margin is especially visible at 30\% and 60\% pruning. At 90\% pruning, the overall gap becomes smaller, but \ours{} still remains the strongest method in terms of average performance.
+
+% Across both model sizes, FastV degrades substantially once pruning becomes aggressive, indicating that decoder-attention scores are not sufficiently stable for audio token selection under strong compression. Frame is generally more robust than FastV, which confirms the importance of preserving temporal coverage. DART remains competitive on several acoustic tasks, but its overall behavior is less stable. In contrast, \ours{} remains comparatively balanced across heterogeneous tasks, which supports the benefit of combining position-agnostic probing with adaptive head weighting.
+
+% We further observe that the same qualitative trend extends across model backbones. On Qwen2.5-Omni-7B, the proposed method remains the strongest overall method across all three pruning ratios. On Phi-4-Multimodal, the gains are more modest and the strongest baseline depends on the pruning ratio. At light and medium pruning, DART is slightly stronger in average score, while \ours{} becomes more competitive at extreme pruning. This result suggests that the proposed routing mechanism transfers across architectures, although the magnitude of improvement remains model-dependent.
+
+% \subsection{Results on MMAU-Pro}
+% \label{sec:main-results-mmaupro}
+
+% \input{tables/tab_mmaupro_results}
+
+% Table~\ref{tab:pruning_comparison_results_mmaupro} reports the results on MMAU-Pro. On Qwen2.5-Omni-3B, \ours{} achieves the best average score at all three pruning ratios. The advantage is modest at light and medium pruning, but remains stable even when only a small fraction of tokens is retained. This indicates that the method does not overfit to AudioMarathon and generalizes to an external benchmark with a different category structure.
+
+% \input{tables/tab_cross_model_mmaupro}
+
+% Table~\ref{tab:cross_model_mmaupro} further evaluates cross-model transfer on MMAU-Pro. The overall trend is broadly consistent with the observations on the primary benchmark. \ours{} remains competitive across model backbones, while the exact margin varies with architecture and pruning ratio. Taken together, these results indicate that the proposed method is robust across benchmarks and model families rather than being tied to a single evaluation setting.
+
+% \subsection{Routing Analysis}
+% \label{sec:routing-analysis}
+
+% \begin{figure}[t]
+%   \centering
+%   \includegraphics[width=\linewidth]{figures/fig2a_alpha_stacked_bar.pdf}
+%   \caption{\textbf{Routing distribution across tasks.} Average mixing coefficients assigned to the semantic, uniform weight, and acoustic profiles. Semantic tasks are routed toward the semantic profile, acoustic tasks are routed toward the acoustic profile, and mixed tasks receive intermediate combinations.}
+%   \label{fig:routing-dist}
+% \end{figure}
+
+% Figure~\ref{fig:routing-dist} summarizes the routing behavior of \ours{}. The routing distribution follows a clear task-dependent pattern. Semantic tasks are assigned predominantly to the semantic profile, acoustic tasks place most of their mass on the acoustic profile, and mixed tasks fall between these two extremes.
+
+% This pattern is consistent with the central hypothesis of the paper. Inputs dominated by linguistic content tend to induce more homogeneous head behavior and therefore favor the semantic profile. Inputs dominated by acoustic events or sound attributes produce larger selectivity spread and therefore favor the acoustic profile. Mixed tasks do not collapse to a single profile and instead receive intermediate combinations, which supports the use of soft routing rather than hard assignment.
+
+% The routing results also clarify the role of the uniform weight profile. The uniform weight profile is not merely a fallback option. It serves as an intermediate anchor that stabilizes the transition between semantic-heavy and acoustic-heavy inputs, particularly for mixed tasks whose head behavior does not align strongly with either extreme.
+
+% \subsection{Ablation Study}
+% \label{sec:ablation}
+
+% \input{tables/tab_ablation}
+% \input{figures/fig_ablation_bar}
+
+% Table~\ref{tab:ablation} presents the ablation results on Qwen2.5-Omni-3B at pruning ratio $r=0.3$. The full model with Gaussian soft routing and no-RoPE probing achieves the best acoustic average and matches the best semantic average. Replacing Gaussian soft routing with hard routing leads to a small drop on the acoustic subset, while the semantic average remains essentially unchanged. This indicates that soft interpolation is more reliable than discrete profile assignment when the routing signal lies near the profile boundaries.
+
+% We also compare the full model with the no-routing variant that uses the same no-RoPE probe but applies a uniform weight to all heads. In this setting, the semantic and acoustic averages remain close, which suggests that the no-RoPE probe already provides a strong signal at light pruning. Nevertheless, the soft-routing variant remains the more principled formulation because it preserves task-adaptive behavior and yields the most stable overall results.
+
+% Overall, the ablation study supports two conclusions. First, removing positional encoding from the probe is important for stable audio token scoring. Second, the routing mechanism is most useful as a robustness component, especially when the input distribution is heterogeneous and the contribution of different heads varies across tasks.
+
+% \subsection{Efficiency Discussion}
+% \label{sec:efficiency}
+
+% \input{figures/fig_efficiency}
+
+% Figure~\ref{fig:efficiency} reports the current efficiency comparison on AudioMarathon. The main qualitative trend is that \ours{} remains in a favorable region of the efficiency-performance trade-off, while avoiding the heavy overhead typically associated with attention-based pruning. This observation is consistent with the design of the method, since \ours{} relies on a lightweight probe before pruning.
+
+% The latency and memory results should still be interpreted cautiously, since they can be affected by implementation details, sequence-length distribution, and the exact pruning pipeline. At this stage, the efficiency evidence mainly shows that the routing module does not introduce prohibitive overhead and that the overall method remains practical for long-audio inference.
+
+% \subsection{Discussion}
+% \label{sec:discussion}
+
+% Across both benchmarks, the empirical results support the main claim of this work: a single fixed head-weight profile is not sufficient for heterogeneous audio inputs. Frame is often robust because it preserves temporal coverage, but it is content-blind. FastV can be effective at light pruning on some settings, but it becomes unstable when pruning is stronger. DART remains a strong baseline in several acoustic scenarios, yet its behavior is less consistent across tasks and models. By contrast, \ours{} combines position-agnostic token scoring with task-adaptive head weighting, which leads to the most stable overall trade-off on the primary benchmark and competitive transfer across external benchmarks and model backbones.

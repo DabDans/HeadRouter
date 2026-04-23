@@ -1,0 +1,25 @@
+% Ablation study table — r=0.3, Qwen2.5-Omni-3B
+% Sem. Avg = mean(RACE acc, SLUE acc, LibriSpeech word_acc)
+% Aco. Avg = mean(TAU acc, DESED acc, GTZAN acc, HAD acc)
+% \begin{table}[t]
+% \caption{Ablation study on key design choices (r$=0.3$,
+%   Qwen2.5-Omni-3B).  ``SoftRouter'' = Gaussian kernel soft routing
+%   (Eq.~\eqref{eq:alpha}); ``AutoRouter'' = hard threshold
+%   routing; ``RandomRouter'' = random profile selection.}
+  
+% \label{tab:ablation}
+% \centering
+% \small
+% \begin{tabular}{lcc}
+% \toprule
+% \textbf{Configuration} & \textbf{Sem.\ Avg} &
+%   \textbf{Aco.\ Avg} \\
+% \midrule
+% \ours{} (SoftRouter, no RoPE) & \textbf{69.5} & \textbf{73.3} \\
+% AutoRouter (no RoPE) & 69.5 & 72.9 \\
+% RandomRouter (no RoPE) & -- & -- \\
+% \midrule
+% \quad w/o routing (uniform $\mathbf{w}$) & 69.5 & 73.3 \\
+% \bottomrule
+% \end{tabular}
+% \end{table}

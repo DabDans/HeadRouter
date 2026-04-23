@@ -1,0 +1,161 @@
+%%
+%% Commands for TeXCount
+%TC:macro \cite [option:text,text]
+%TC:macro \citep [option:text,text]
+%TC:macro \citet [option:text,text]
+%TC:envir table 0 1
+%TC:envir table* 0 1
+%TC:envir tabular [ignore] word
+%TC:envir displaymath 0 word
+%TC:envir math 0 word
+%TC:envir comment 0 0
+%%
+\documentclass[10pt]{article}
+
+%% ─── Page geometry ─────────────────────────────────────────────
+\usepackage[margin=1in]{geometry}
+
+%% ─── Core packages ─────────────────────────────────────────────
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{subcaption}
+
+% --- Tables ---
+\usepackage{colortbl}
+\usepackage{hhline}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{tabularx}
+\usepackage{tablefootnote}
+\usepackage{adjustbox}
+
+% --- Graphics & Colors ---
+\usepackage{graphicx}
+\usepackage{wrapfig}
+\usepackage{caption}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{stfloats}
+\usepackage{tcolorbox}
+\usepackage{pifont}
+\usepackage{enumitem}
+
+% --- Bibliography ---
+\usepackage[numbers,sort&compress]{natbib}
+
+% --- Hyperlinks ---
+\usepackage[colorlinks=true,citecolor=blue,linkcolor=blue,urlcolor=blue]{hyperref}
+
+%% ─── Macros ─────────────────────────────────────────────────────
+\newcommand{\ours}{\textsc{HeadRouter}}
+\newcommand{\hip}{\textsc{Hip}}
+\newcommand{\sel}{\mathrm{sel}}
+\newcommand{\spr}{\sigma_{\sel}}
+\DeclareMathOperator*{\softmax}{softmax}
+
+%% ─── Color Definitions ─────────────────────────────────────────
+\definecolor{mygray}{gray}{.92}
+\definecolor{ForestGreen}{RGB}{34,139,34}
+\definecolor{Forestred}{RGB}{220,50,50}
+\definecolor{darkpink}{RGB}{255, 20, 147}
+
+% Custom Commands
+\newcommand{\fg}[1]{\mathbf{\textcolor{ForestGreen}{#1}}}
+\newcommand{\fr}[1]{\mathbf{\textcolor{Forestred}{#1}}}
+\definecolor{delectricblue}{RGB}{93, 117, 131}
+\definecolor{tkcolor2_back}{RGB}{249,237,238}
+\definecolor{tkcolor2_frame}{RGB}{244,136,146}
+\definecolor{oursblue}{RGB}{237,247,252}
+\colorlet{lightdelectricblue}{delectricblue!30}
+
+%% ─── Compatibility stubs for ACM commands used in section files ──
+% \Description is ACM-specific; define as no-op for arXiv
+\providecommand{\Description}[1]{}
+
+%%
+\begin{document}
+
+%% ═══════════════════════════════════════════════════════════════
+%% TITLE
+%% ═══════════════════════════════════════════════════════════════
+\title{\ours{}: Dynamic Head-Weight Routing for Task-Adaptive Audio Token Pruning in Large Audio Language Models}
+
+%% Authors
+\author{
+  Peize He$^{1,2}$, Yaodi Luo$^{1}$, Xiaoqian Liu$^{1,3}$, Xuyang Liu$^{1,4}$, Jiahang Deng$^{1}$, \\
+  Yaosong Du$^{2}$, Li Bangyu$^{2}$, Xiyan Gui$^{1,2,5}$, Yuxuan Chen$^{1}$, Linfeng Zhang$^{1}$\thanks{Corresponding author.} \\
+  {\normalsize $^{1}$EPIC Lab, Shanghai Jiao Tong University} \\
+  {\normalsize $^{2}$DAIL Tech} \\
+  {\normalsize $^{3}$Northeastern University} \\
+  {\normalsize $^{4}$Sichuan University} \\
+  {\normalsize $^{5}$Huazhong University of Science and Technology}
+}
+
+\date{}
+
+\maketitle
+
+%% ═══════════════════════════════════════════════════════════════
+%% ABSTRACT
+%% ═══════════════════════════════════════════════════════════════
+\begin{abstract}
+Recent large audio language models (LALMs) demonstrate remarkable capabilities in processing extended multi-modal sequences yet incurs high inference cost. 
+Token compression is an effective method by directly reducing redundant tokens in the sequence. 
+Existing compression methods usually assume that all attention heads in LALMs contribute equally to various audio tasks, calculate token importance by averaging scores across all heads. However, our analysis demonstrates that attention heads exhibit distinct behaviors across diverse audio domains.
+We further reveal that only a sparse subset of attention heads actively responds to audio, with completely different performance when handling semantic and acoustic tasks. 
+In light of this observation, we propose \ours{}, a head importance aware token pruning method that perceives the varying importance of attention heads in different audio tasks to maximize the retention of crucial tokens. 
+\ours{} is training free and can be applied to various LALMs. 
+Extensive experiments on the AudioMarathon and MMAU-Pro benchmark demonstrate that \ours{} achieves state-of-the-art compression performance, exceeding the unpruned baseline even when retaining \textit{70\%} of the audio tokens, achieving \textbf{101.8\%} and \textbf{103.0\%} of the vanilla average on the Qwen2.5-Omni-3B and Qwen2.5-Omni-7B, respectively.
+\end{abstract}
+
+\textbf{Keywords:} Audio LLM, Multi-modal Large Language Models, Efficiency, Long-context
+
+
+%% ═══════════════════════════════════════════════════════════════
+%% 1  INTRODUCTION
+%% ═══════════════════════════════════════════════════════════════
+\input{section/1_introduction}
+
+%% ═══════════════════════════════════════════════════════════════
+%% 2  RELATED WORK
+%% ═══════════════════════════════════════════════════════════════
+\input{section/2_related_work}
+%% ═══════════════════════════════════════════════════════════════
+%% 4  METHOD
+%% ═══════════════════════════════════════════════════════════════
+\input{section/4_method}
+
+%% ═══════════════════════════════════════════════════════════════
+%% 5  EXPERIMENTS
+%% ═══════════════════════════════════════════════════════════════
+\input{section/5_experiments}
+
+%% ═══════════════════════════════════════════════════════════════
+%% 6  DISCUSSION
+%% ═══════════════════════════════════════════════════════════════
+\input{section/6_discussion}
+
+%% ═══════════════════════════════════════════════════════════════
+%% 7  CONCLUSION
+%% ═══════════════════════════════════════════════════════════════
+\input{section/7_conclusion}
+
+%% ═══════════════════════════════════════════════════════════════
+%% APPENDIX
+%% ═══════════════════════════════════════════════════════════════
+\appendix
+\input{section/8_appendix}
+
+%% ═══════════════════════════════════════════════════════════════
+%% BIBLIOGRAPHY
+%% ═══════════════════════════════════════════════════════════════
+\bibliographystyle{plainnat}
+\bibliography{headrouter}
+
+\end{document}

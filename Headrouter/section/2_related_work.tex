@@ -1,0 +1,21 @@
+
+\section{Related Work}
+\label{sec:related}
+% 逻辑链：LALMs 通过整合音频编码器、投影模块和LLM来实现多模态理解 -> 现实场景引入更多audio tokens（简单下采样，硬切分音频）-> 更多音频tokens导致更高的计算复杂度和推理时长，显存占用（阻碍了语音交互的延时低延时愿景，特别是ASR）。
+%Long context方法
+%先前的方法怎么样，我们的方法怎么样
+%方法analysis：两套head weight的必要性，图
+%用到的metrics
+%我们的方法
+
+\noindent \textbf{Large Audio-Language Models.}
+Large Audio-Language Models (LALMs) achieve multimodal understanding by integrating an audio encoder, a projection module, and a pretrained LLM~\citep{cui2025recent,he2025audiomarathon,qwen2.5-omni,ghosh2025audio}. Comprehensive benchmarks such as AudioMarathon~\citep{he2025audiomarathon} and MMAU-Pro~\citep{kumar2025mmau} have been proposed to evaluate LALMs across diverse audio understanding capabilities, spanning speech, sound, music, and spatial audio domains. In real-world scenarios, however, processing minute-scale audio  in realistic long context settings, such as meetings and podcasts, results in an immense influx of audio tokens: one minute of audio is embedded into 1{,}500 tokens with Whisper-based encoders~\citep{he2025audiomarathon,qwen2.5-omni,abouelenin2025phi}, due to simple frame-level downsampling or hard splitting of the audio signal. This proliferation of tokens drastically increases computational complexity, particularly during the \emph{prefilling} phase, and thus critically hinders the vision of seamless, low-latency voice interactions.
+
+
+\noindent \textbf{Token Pruning: From Vision to Audio.}
+Recent token pruning methods have emerged as a practical direction to reduce the effective sequence length. In the visual domain, FastV~\citep{chen2024image} ranks image tokens by their average attention scores received from text tokens, $\mathrm{importance}[k] = \frac{1}{H}\sum_h a_h[\text{last},k]$, and discards the lowest-scored ones. More recently, DART~\citep{wen-etal-2025-stop} argues that importance-based scoring has inherent positional bias and can sometimes underperform even random pruning. Instead, DART proposes a \emph{duplication-aware} metric that retains tokens with high cosine dissimilarity from a small set of pivot tokens, achieving strong results on image and vision understanding benchmarks with extreme reduction~\citep{wen-etal-2025-token}.
+
+
+However, AudioMarathon~\citep{he2025audiomarathon} demonstrates that vision-centric pruning methods do not transfer well to audio. A key reason is that audio tasks are fundamentally divided into two distinct categories: \emph{semantic} tasks and \emph{acoustic} tasks. Each requiring attention to entirely different token-level features. Vision-domain methods, which are agnostic to this dichotomy, fail to preserve the task-critical tokens for either category, and both FastV and DART suffer significant performance degradation on long-audio tasks. In most cases, they perform worse than a simple Frame baseline that uniformly subsamples audio tokens, as shown in Table~\ref{tab:pruning_comparison_results_qwen}~\citep{he2025audiomarathon}.
+
+

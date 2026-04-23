@@ -1,0 +1,216 @@
+
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Preliminaries}
+
+\noindent \textbf{LALM Architecture.}
+A typical Large Audio-Language Model (LALM) consists of three components: an audio encoder $g$, a projector $P$, and a pretrained large language model. Given an audio waveform $X_a$, the encoder produces a sequence of acoustic embeddings~\citep{qwen2.5-omni,ghosh2025audio,abouelenin2025phi}
+\begin{equation}
+Z_a = g(X_a) \in \mathbb{R}^{N_a \times d_e},
+\end{equation}
+which are mapped into the language model space by the projector,
+\begin{equation}
+H_a = P(Z_a).
+\end{equation}
+Given text tokens $H_q$, the model predicts the output sequence $Y$ autoregressively:
+\begin{equation}
+p(Y \mid H_a, H_q) = \prod_i p(y_i \mid H_a, H_q, y_{<i}).
+\label{eq:lalm-decode}
+\end{equation}
+
+\noindent \textbf{Audio token pruning.}
+Let the audio sequence contain $N_a$ tokens. Under pruning ratio $r$, the model retains
+\begin{equation}
+k = \lfloor N_a(1-r)\rfloor
+\end{equation}
+tokens and discards the rest. Given token importance scores:
+
+$\mathrm{importance}[1], \ldots, \mathrm{importance}[N_a]$, the retained token set is
+\begin{equation}
+\mathcal{S} = \operatorname{TopK}\!\bigl(\mathrm{importance}[1], \ldots, \mathrm{importance}[N_a]; k\bigr),
+\label{eq:token-select}
+\end{equation}
+where $\operatorname{TopK}(\cdot;k)$ returns the indices of the $k$ largest elements.
+
+
+
+\subsection{Motivation}
+\label{sec:motivation}
+
+In LALMs, audio tokens dominate the input length and therefore dominate inference cost. A desirable pruning strategy should satisfy two properties. First, it should avoid positional bias, since informative audio content may appear anywhere in the sequence. Second, it should be content-adaptive, since speech, silence, background sound, and music do not contribute equally to downstream reasoning, while existing methods do not fully satisfy these requirements.
+
+
+\noindent \textbf{Attention-based pruning suffers from positional bias.}
+FastV estimates token importance from decoder attention:
+\begin{equation}
+\mathrm{importance}[k] = \frac{1}{N_h} \sum_{h=1}^{N_h} a_h[\mathrm{last}, k],
+\label{eq:fastv}
+\end{equation}
+where $a_h[\mathrm{last}, k]$ is the attention from the last generated text token to audio token $k$ in head $h$. In audio settings, these scores are often biased toward the sequence tail and therefore do not reliably reflect acoustic salience.
+
+\noindent \textbf{Uniform subsampling is content-blind.}
+Frame-based pruning avoids positional bias by selecting tokens at regular temporal intervals. This preserves coarse coverage of the sequence, but it allocates the same budget to informative and uninformative regions. Under aggressive pruning, such content-blind allocation becomes especially harmful.
+
+Figure~\ref{fig:tsne} and Figure~\ref{fig:selectivity-heatmap} provide two complementary views of task-dependent head behavior. In the t-SNE visualization, semantic and acoustic tasks form clearly separated groups, while mixed tasks lie between them. The selectivity heatmap reveals the same trend at the head level: semantic tasks exhibit relatively diffuse and homogeneous selectivity across heads, whereas acoustic tasks rely more strongly on a smaller subset of highly selective heads, with mixed tasks again showing intermediate patterns. Together, these observations support our core motivation that heterogeneous audio tasks require different head-weight preferences, making a single fixed profile insufficient and motivating our routing-based formulation.
+
+
+
+These observations suggest that effective audio token pruning should combine position-agnostic token scoring with input-adaptive head weighting.
+\begin{figure}
+    \centering
+    \setlength{\abovecaptionskip}{4pt}
+    \includegraphics[width=\linewidth]{figures/fig1c_selectivity_heatmap.pdf}
+    \caption{\textbf{Selectivity heatmap across tasks and 16 heads of Qwen2.5-Omni-3B.} Semantic tasks show more diffuse and homogeneous selectivity, while acoustic tasks concentrate on a smaller subset of highly selective heads, illustrating \textit{head-behavior heterogeneity} on different tasks.}
+    \vspace{-10pt}
+    \label{fig:selectivity-heatmap}
+    \Description{Heatmap showing head selectivity scores across AudioMarathon tasks, grouped by semantic, acoustic, and mixed categories.}
+\end{figure}
+\begin{figure}[!b]
+  \vspace{-4pt}
+  \flushleft
+  \includegraphics[width=0.9\linewidth]{figures/fig3b_tsne_am_only_clean.pdf}
+  \caption{t-SNE visualization of per-sample head behavior. Each sample yields a 16-dimensional selectivity vector via Eq.~\eqref{eq:selectivity}). Semantic and acoustic tasks form clearly separated clusters, supporting the use of soft routing.}
+  %\vspace{-2mm}
+  \label{fig:tsne}
+  \Description{a figure showing different task types}
+\end{figure}
+\subsection{\ours{} Mechanism}
+\label{sec:headrouter}
+
+We propose \ours{}, a training-free pruning method that computes token importance from position-bias reduced text-to-audio probing and dynamically adjusts head weights according to the input. Let $N_h$ denote the total number of attention heads.
+
+\subsubsection{Head-weighted token importance}
+\label{sec:importance}
+
+Given a per-head attention distribution $p_h[k]$ over audio tokens (defined in Section~\ref{sec:qk-probe}) and a head-weight vector $\mathbf{w} = (w_1, \ldots, w_{N_h})$, we normalize it as
+\begin{equation}
+\bar{w}_h = \frac{w_h}{\sum_{h'=1}^{N_h} w_{h'}}.
+\label{eq:weight-norm}
+\end{equation}
+The importance of audio token $k$ is then computed by
+\begin{equation}
+\mathrm{importance}[k] = \sum_{h=1}^{N_h} \bar{w}_h \, p_h[k].
+\label{eq:importance}
+\end{equation}
+Finally, the model retains the token subset defined by Eq.~\eqref{eq:token-select}.
+
+\subsubsection{Task-specific head-weight profiles}
+\label{sec:profiles}
+
+Our method uses three fixed head-weight profiles. The semantic profile $\mathbf{w}^{\mathrm{sem}}$ is estimated offline from semantic tasks. The acoustic profile $\mathbf{w}^{\mathrm{aco}}$ is estimated offline from acoustic tasks. We also define a uniform weight profile
+\begin{equation}
+w_h^{\mathrm{uni}} = \frac{1}{N_h}, \qquad h = 1, \ldots, N_h.
+\label{eq:uniform-weight}
+\end{equation}
+The semantic and acoustic profiles are obtained from offline head-ablation statistics. The uniform weight profile is defined analytically. No additional training is required.
+
+\subsubsection{Per-head selectivity and routing signal}
+\label{sec:selectivity}
+
+To measure how concentrated each head is over audio tokens, \textit{selectivity} is defined:
+\begin{equation}
+\mathrm{sel}_h
+= 1 - \frac{\mathcal{H}(p_h)}{\log N_a}
+= 1 + \frac{1}{\log N_a}\sum_{k=1}^{N_a} p_h[k]\log p_h[k].
+\label{eq:selectivity}
+\end{equation}
+Here $\mathcal{H}(p_h) = -\sum_k p_h[k]\log p_h[k]$ is the entropy of the head-wise audio attention distribution. By construction, $\mathrm{sel}_h \in [0,1]$. A larger value indicates that head $h$ is more selective, while a smaller value indicates a more diffuse distribution.
+
+We then summarize the diversity of head behaviors by the standard deviation of selectivity across heads:
+\begin{equation}
+\mathrm{spr} = \operatorname{std}\!\left([\mathrm{sel}_1, \mathrm{sel}_2, \ldots, \mathrm{sel}_{N_h}]\right).
+\label{eq:spread}
+\end{equation}
+A small $\mathrm{spr}$ indicates that the heads behave similarly, which is more typical of semantic inputs. A large $\mathrm{spr}$ indicates that only a subset of heads is highly selective, which is more typical of acoustic inputs.
+
+\subsubsection{Gaussian soft routing}
+\label{sec:gaussian-routing}
+
+We use the routing signal in Eq.~\eqref{eq:spread} to softly combine the three head-weight profiles. Let the profile be
+\begin{equation}
+\mathcal{W} = \left\{
+\mathbf{w}^{\mathrm{sem}},
+\mathbf{w}^{\mathrm{uni}},
+\mathbf{w}^{\mathrm{aco}}
+\right\},
+\end{equation}
+with corresponding centers
+$\mu_{\mathrm{sem}}$, $\mu_{\mathrm{uni}}$,  $\mu_{\mathrm{aco}}$.
+
+For an input with routing signal $\mathrm{spr}$, we compute the mixing coefficient of profile $c \in \{\mathrm{sem}, \mathrm{uni}, \mathrm{aco}\}$ by
+\begin{equation}
+\alpha_c
+=
+\frac{
+\exp\!\left(-\frac{(\mathrm{spr}-\mu_c)^2}{2\sigma_G^2}\right)
+}{
+\sum_{c'} \exp\!\left(-\frac{(\mathrm{spr}-\mu_{c'})^2}{2\sigma_G^2}\right)
+},
+\label{eq:alpha}
+\end{equation}
+where $\sigma_G$ is the bandwidth of the Gaussian kernel. The final head-weight vector is
+\begin{equation}
+\mathbf{w}^{*}
+=
+\alpha_{\mathrm{sem}} \mathbf{w}^{\mathrm{sem}}
++
+\alpha_{\mathrm{uni}} \mathbf{w}^{\mathrm{uni}}
++
+\alpha_{\mathrm{aco}} \mathbf{w}^{\mathrm{aco}}.
+\label{eq:wstar}
+\end{equation}
+After normalization, $\mathbf{w}^{*}$ is used in Eq.~\eqref{eq:importance}.
+
+Compared with hard threshold routing, this formulation has three advantages. It preserves continuity near profile boundaries, reduces sensitivity to threshold selection, and naturally interpolates mixed inputs that do not belong to a single category.
+
+\subsubsection{Position-agnostic QK probing}
+\label{sec:qk-probe}
+
+The per-head attention distributions $p_h[k]$ used in Eq.~\eqref{eq:importance} and Eq.~\eqref{eq:selectivity} are obtained by probing text-to-audio interactions without positional encoding. Let $M$ denote the pruning layer. We use the query and key projections from layer $M-1$. For each attention head $h$, we compute
+\begin{equation}
+Q_h = H_{\mathrm{text}} W_h^Q, \qquad
+K_h = H_{\mathrm{audio}} W_h^K,
+\label{eq:qk-proj}
+\end{equation}
+where no RoPE is applied during this probing step. The head-wise text-to-audio affinity is
+\begin{equation}
+A_h[j,k] = \frac{Q_h^{(j)} K_h^{(k)\top}}{\sqrt{d_k}},
+\label{eq:affinity}
+\end{equation}
+where $j$ indexes text tokens and $k$ indexes audio tokens. We then average the normalized attention over all text tokens to obtain a marginal attention distribution over audio tokens:
+\begin{equation}
+p_h[k] = \frac{1}{N_t} \sum_{j=1}^{N_t} \operatorname{softmax}_k\!\bigl(A_h[j,:]\bigr)[k].
+\label{eq:marginal-attn}
+\end{equation}
+By removing positional encoding from this probing step, the resulting score depends purely on semantic alignment between text and audio content rather than on absolute token position, which avoids the positional bias observed in attention-based methods like FastV.
+
+\subsubsection{Complexity}
+\label{sec:complexity}
+
+The additional cost of routing is small. Beyond the QK probe already used for token scoring, the routing module only requires one entropy computation per head, one standard deviation over $N_h$ values, and a three-way weighted combination of fixed profiles. Its computational complexity is therefore negligible compared with the overall prefilling pass. Empirically, our profiling results further show that the routing step accounts for less than 1\% of the total prefilling time, confirming that the proposed mechanism introduces only minimal runtime overhead.
+
+
+{
+\setlength{\textfloatsep}{6pt}
+\begin{algorithm}[t]
+\caption{\ours{} inference pipeline}
+\label{alg:headrouter}
+\begin{algorithmic}[1]
+\REQUIRE Audio input, text input, pruning ratio $r$, three head-weight profiles, profile centers, bandwidth $\sigma_G$
+\STATE Encode the audio and obtain audio tokens
+\STATE Embed the text tokens
+\STATE Forward the full sequence through layers $0$ to $M-1$
+\STATE Compute position-agnostic text-to-audio probe scores using Eq.~\eqref{eq:qk-proj} to Eq.~\eqref{eq:marginal-attn}
+\STATE Compute per-head selectivity by Eq.~\eqref{eq:selectivity}
+\STATE Compute the routing signal by Eq.~\eqref{eq:spread}
+\STATE Compute the soft routing coefficients by Eq.~\eqref{eq:alpha}
+\STATE Obtain the final head-weight vector by Eq.~\eqref{eq:wstar}
+\STATE Compute token importance by Eq.~\eqref{eq:importance}
+\STATE Retain the top $\lfloor N_a(1-r)\rfloor$ audio tokens
+\STATE Continue the forward pass on the pruned sequence
+\end{algorithmic}
+\end{algorithm}
+}
+
+

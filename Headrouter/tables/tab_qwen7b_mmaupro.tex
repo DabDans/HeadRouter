@@ -1,0 +1,56 @@
+\begin{table}[!t]
+
+\caption{Qwen2.5-Omni-7B on MMAU-Pro (speech + acoustic subset). Accuracy (\%) per category. Best in \textbf{bold}.}
+
+\centering
+\vspace{-3mm}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule[1.5pt]
+\multirow{2}{*}{\textbf{Method}} 
+& \multicolumn{2}{c}{\textbf{Speech}} 
+& \multicolumn{3}{c}{\textbf{Acoustic}} 
+& \multirow{2}{*}{\textbf{Avg.}} & \multirow{2}{*}{\textbf{$\Delta$}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-6}
+    & $Spe$ & $VC$ & $Snd$ & $Mus$ & $SpA$ \\ \midrule 
+
+\rowcolor{mygray}
+\multicolumn{8}{c}{{\textit{Light Token Pruning} \ $\fg{(\downarrow 30\%)}$}} \\ 
+FastV 
+& \textbf{60.0} & \textbf{66.1} & 58.5 & \textbf{66.3} & \textbf{29.5} & \textbf{61.8} & -- \\
+DART 
+& 58.6 & 63.9 & 58.1 & 65.4 & 28.0 & 60.7 & -- \\
+Frame 
+& 58.1 & 61.8 & \textbf{59.2} & 65.2 & 26.0 & 60.5 & -- \\
+\textbf{\ours{}} 
+& -- & -- & -- & -- & -- & 60.5 & -- \\
+\hline
+\rowcolor{mygray}
+\multicolumn{8}{c}{{\textit{Medium Token Pruning} \ $\fg{(\downarrow 60\%)}$}} \\ 
+FastV 
+& \textbf{57.4} & \textbf{59.6} & 59.3 & \textbf{66.0} & \textbf{30.0} & \textbf{61.0} & -- \\
+DART 
+& 52.1 & 57.4 & \textbf{59.9} & 65.7 & 27.5 & 59.5 & -- \\
+Frame 
+& 56.5 & 59.0 & 59.0 & 65.0 & 23.0 & 59.6 & -- \\
+\textbf{\ours{}} 
+& -- & -- & -- & -- & -- & 59.5 & -- \\
+\hline
+\rowcolor{mygray}
+\multicolumn{8}{c}{{\textit{Extreme Token Pruning} \ $\fg{(\downarrow 90\%)}$}} \\ 
+FastV 
+& \textbf{46.7} & \textbf{55.7} & 59.0 & 60.9 & 25.0 & \textbf{56.6} & -- \\
+DART 
+& 41.4 & 50.3 & 58.5 & 61.5 & 26.0 & 55.2 & -- \\
+Frame 
+& 42.4 & 49.2 & \textbf{58.8} & \textbf{62.5} & \textbf{26.5} & 55.5 & -- \\
+\textbf{\ours{}} 
+& -- & -- & -- & -- & -- & 55.3 & -- \\
+\bottomrule[1.5pt]
+\end{tabular}%
+} % end resizebox
+
+\vspace{-1mm}
+\label{tab:qwen7b_mmaupro}
+\vspace{-2mm}
+\end{table}
