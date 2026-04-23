@@ -88,7 +88,7 @@
 
 %% Authors
 \author{
-  Peize He$^{1,2}$, Yaodi Luo$^{1}$, Xiaoqian Liu$^{1,3}$, Xuyang Liu$^{1,4}$, Jiahang Deng$^{1}$, \\
+  Peize He$^{1,2}$, Yaodi Luo$^{1,2}$, Xiaoqian Liu$^{1,3}$, Xuyang Liu$^{1,4}$, Jiahang Deng$^{1}$, \\
   Yaosong Du$^{2}$, Li Bangyu$^{2}$, Xiyan Gui$^{1,2,5}$, Yuxuan Chen$^{1}$, Linfeng Zhang$^{1}$\thanks{Corresponding author.} \\
   {\normalsize $^{1}$EPIC Lab, Shanghai Jiao Tong University} \\
   {\normalsize $^{2}$DAIL Tech} \\
@@ -105,7 +105,7 @@
 %% ABSTRACT
 %% ═══════════════════════════════════════════════════════════════
 \begin{abstract}
-Recent large audio language models (LALMs) demonstrate remarkable capabilities in processing extended multi-modal sequences yet incurs high inference cost. 
+\noindent Recent large audio language models (LALMs) demonstrate remarkable capabilities in processing extended multi-modal sequences yet incurs high inference cost. 
 Token compression is an effective method by directly reducing redundant tokens in the sequence. 
 Existing compression methods usually assume that all attention heads in LALMs contribute equally to various audio tasks, calculate token importance by averaging scores across all heads. However, our analysis demonstrates that attention heads exhibit distinct behaviors across diverse audio domains.
 We further reveal that only a sparse subset of attention heads actively responds to audio, with completely different performance when handling semantic and acoustic tasks. 
