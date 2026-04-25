@@ -5,18 +5,16 @@
 \centering
 \setlength{\tabcolsep}{3.5pt}
 \renewcommand{\arraystretch}{0.6}
-%\vspace{-3mm}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{w{l}{3cm}| w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm} w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm} |w{c}{1.5cm}|w{c}{1.5cm}}
+\begin{tabular}{w{l}{3cm}|w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}w{c}{1.0cm}|w{c}{1.5cm}|w{c}{1.5cm}}
 \toprule[1.5pt]
-\multirow{2}{*}{\textbf{Method}} 
-& \multicolumn{3}{c}{\textbf{Semantic}} 
-& \multicolumn{6}{c|}{\textbf{Acoustic}} 
+\multirow{2}{*}{\textbf{Method}}
+& \multicolumn{3}{c}{\textbf{Semantic}}
+& \multicolumn{6}{c|}{\textbf{Acoustic}}
 & \multirow{2}{*}{\textbf{Avg.}} & \multirow{2}{*}{\textbf{Diff.}} \\
 \cmidrule(lr){2-4} \cmidrule(lr){5-10}
-& $SER$ & $SCR$ & $ASR$ & $SED$ & $MC$ & $ASC$ & $ER$ & $SAR$ & $SGR$ \\ \midrule
+& $SER$ & $SCR$ & $ASR$ & $SED$ & $MC$ & $ASC$ & $ER$ & $SAR$ & $SGR$ & & \\ \midrule
 
-%% ═════════════════════ Qwen2.5-Omni-3B ═════════════════════
 \rowcolor{gray!12}
 Qwen2.5-Omni-3B & \multicolumn{11}{c}{\textit{Upper Bound, All Tokens (100\%)}} \\
 Vanilla & 25.2 & 82.3 & {94.7} & {70.2} & {97.4} & {69.3} & 39.6 & 29.1 & 97.2 & 100.0\% & -- \\
@@ -43,7 +41,6 @@ Frame~\scriptsize{(2026.1)} & 22.8 & 58.2 & 0.0 & 64.5 & 95.0 & 60.9 & 41.1 & 18
 \textbf{\ours{}} & \textbf{29.2} & \textbf{63.0} & 5.4 & \textbf{67.7} & \textbf{99.2} & 63.2 & 34.3 & \textbf{29.3} & \textbf{96.5} & \textbf{80.7\%} & $\textbf{-19.3\%}$ \\
 \midrule
 
-%% ═════════════════════ Qwen2.5-Omni-7B ═════════════════════
 \rowcolor{gray!12}
 Qwen2.5-Omni-7B & \multicolumn{11}{c}{\textit{Upper Bound, All Tokens (100\%)}} \\
 Vanilla & 26.3 & 85.1 & {98.1} & {78.4} & {100.0} & {72.2} & 53.4 & 21.4 & 98.0 & 100.0\% & -- \\
@@ -70,7 +67,6 @@ Frame~\scriptsize{(2026.1)} & 27.4 & 66.1 & 0.0 & 73.2 & \textbf{99.2} & 66.2 & 
 \textbf{\ours{}} & 26.9 & 64.2 & \textbf{0.0} & \textbf{72.8} & \textbf{99.2} & \textbf{68.1} & \textbf{46.1} & \textbf{49.0} & 99.1 & \textbf{83.1\%} & $\textbf{-16.9\%}$ \\
 \midrule
 
-%% ═════════════════════ Phi-4-Multimodal ═════════════════════
 \rowcolor{gray!12}
 Phi-4-Multimodal & \multicolumn{11}{c}{\textit{Upper Bound, All Tokens (100\%)}} \\
 Vanilla & 18.4 & 69.3 & {92.7} & 55.1 & 46.7 & 23.4 & 27.3 & 26.6 & 91.1 & 100.0\% & -- \\
@@ -99,5 +95,4 @@ Frame~\scriptsize{(2026.1)} & 24.6 & 36.8 & 0.0 & 28.4 & 25.0 & 28.1 & 30.1 & 12
 \end{tabular}%
 }
 \label{tab:pruning_comparison_results_qwen}
-%\vspace{-4mm}
 \end{table*}

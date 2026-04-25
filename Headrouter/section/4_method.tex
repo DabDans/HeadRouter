@@ -60,7 +60,7 @@ These observations suggest that effective audio token pruning should combine pos
 \begin{figure}
     \centering
     \setlength{\abovecaptionskip}{4pt}
-    \includegraphics[width=\linewidth]{figures/fig1c_selectivity_heatmap.pdf}
+    \includegraphics[width=\linewidth]{figures/fig1c_selectivity_heatmap.png}
     \caption{\textbf{Selectivity heatmap across tasks and 16 heads of Qwen2.5-Omni-3B.} Semantic tasks show more diffuse and homogeneous selectivity, while acoustic tasks concentrate on a smaller subset of highly selective heads, illustrating \textit{head-behavior heterogeneity} on different tasks.}
     \vspace{-10pt}
     \label{fig:selectivity-heatmap}
@@ -71,7 +71,6 @@ These observations suggest that effective audio token pruning should combine pos
   \flushleft
   \includegraphics[width=0.9\linewidth]{figures/fig3b_tsne_am_only_clean.pdf}
   \caption{t-SNE visualization of per-sample head behavior. Each sample yields a 16-dimensional selectivity vector via Eq.~\eqref{eq:selectivity}). Semantic and acoustic tasks form clearly separated clusters, supporting the use of soft routing.}
-  %\vspace{-2mm}
   \label{fig:tsne}
   \Description{a figure showing different task types}
 \end{figure}
@@ -212,5 +211,4 @@ The additional cost of routing is small. Beyond the QK probe already used for to
 \end{algorithmic}
 \end{algorithm}
 }
-
 
