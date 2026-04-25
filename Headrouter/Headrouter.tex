@@ -73,7 +73,7 @@
   $^{3}$Northeastern University \\[0.2ex]
   \normalsize $^{4}$Sichuan University \quad
   $^{5}$Huazhong University of Science and Technology \\[0.2ex]
-  \normalsize \href{https://dabdans.github.io/}{https://dabdans.github.io/}
+  \normalsize \textbf{Homepace:} \href{https://dabdans.github.io/}{\texttt{https://dabdans.github.io/}}
 }
 
 \date{}
@@ -87,7 +87,7 @@ Existing compression methods usually assume that all attention heads in LALMs co
 We further reveal that only a sparse subset of attention heads actively responds to audio, with completely different performance when handling semantic and acoustic tasks.
 In light of this observation, we propose \ours{}, a head importance aware token pruning method that perceives the varying importance of attention heads in different audio tasks to maximize the retention of crucial tokens.
 \ours{} is training free and can be applied to various LALMs.
-Extensive experiments on the AudioMarathon and MMAU-Pro benchmark demonstrate that \ours{} achieves state-of-the-art compression performance, exceeding the unpruned baseline even when retaining \textit{70\%} of the audio tokens, achieving \textbf{101.8\%} and \textbf{103.0\%} of the vanilla average on the Qwen2.5-Omni-3B and Qwen2.5-Omni-7B, respectively.
+Extensive experiments on the AudioMarathon and MMAU-Pro benchmark demonstrate that \ours{} achieves state-of-the-art compression performance, exceeding the baseline model even when retaining \textit{70\%} of the audio tokens, achieving \textbf{101.8\%} and \textbf{103.0\%} of the vanilla average on the Qwen2.5-Omni-3B and Qwen2.5-Omni-7B, respectively.
 \end{abstract}
 
 \textbf{Keywords:} Audio LLM, Multi-modal Large Language Models, Efficiency, Long-context
