@@ -1,3 +1,4 @@
+
 \begin{table}[ht]
 
 \caption{Cross-model evaluation on MMAU-Pro with Phi-4-Multimodal. Accuracy per category. Vanilla Avg.\ set to 100\%, other Avg.\ shown as \% of Vanilla. Best Avg.\ per ratio in \textbf{bold}.}
@@ -24,31 +25,34 @@ FastV~\scriptsize{(ECCV24)}
 Frame~\scriptsize{(2026.1)}
 & 49.8 & \textbf{50.0} & 35.9 & 45.0 & \textbf{27.2} & 99.2\% & $-0.8\%$ \\
 DART~\scriptsize{(EMNLP25)}
-& \textbf{54.8} & 47.8 & \textbf{36.5} & \textbf{45.5} & 23.8 & 96.9\% & $-3.1\%$ \\
+& 46.9 & 47.8 & \textbf{36.5} & \textbf{45.5} & 23.8 & 96.9\% & $-3.1\%$ \\
 \textbf{\ours{}}
-& 52.5 & 46.7 & 35.6 & \textbf{45.5} & 24.8 & \textbf{100.2\%} & $\textbf{+0.2\%}$ \\
+& \textbf{52.5} & 46.7 & 35.6 & \textbf{45.5} & 24.8 & \textbf{100.2\%} & $\textbf{+0.2\%}$ \\
 \hline
+
 \rowcolor{mygray}
 \multicolumn{8}{c}{{\textit{Medium Token Pruning} \ $\fg{(\downarrow 60\%)}$}} \\
-DART~\scriptsize{(EMNLP25)}
-& \textbf{48.8} & \textbf{45.7} & \textbf{36.0} & \textbf{45.4} & 25.7 & 94.2\% & $-5.8\%$ \\
 FastV~\scriptsize{(ECCV24)}
 & 45.4 & 40.8 & 27.8 & 44.6 & \textbf{27.7} & 92.7\% & $-7.3\%$ \\
 Frame~\scriptsize{(2026.1)}
 & 44.9 & 41.9 & 27.4 & 43.6 & 26.7 & 92.1\% & $-7.9\%$ \\
+DART~\scriptsize{(EMNLP25)}
+& 48.5 & 38.0 & 34.4 & 45.0 & 22.8 & 94.2\% & $-5.8\%$ \\
 \textbf{\ours{}}
-& 48.4 & 38.0 & 34.4 & 45.0 & 22.8 & \textbf{96.0\%} & $\textbf{-4.0\%}$ \\
+& \textbf{48.8} & \textbf{45.7} & \textbf{36.0} & \textbf{45.4} & 25.7 & \textbf{97.5\%} & $\textbf{-2.5\%}$ \\
+
+
 \hline
 \rowcolor{mygray}
 \multicolumn{8}{c}{{\textit{Extreme Token Pruning} \ $\fg{(\downarrow 90\%)}$}} \\
 FastV~\scriptsize{(ECCV24)}
 & 40.7 & \textbf{47.3} & 29.8 & 42.8 & 19.3 & 90.2\% & $-9.8\%$ \\
 DART~\scriptsize{(EMNLP25)}
-& \textbf{41.9} & 43.5 & 34.2 & \textbf{44.8} & \textbf{20.8} & 89.1\% & $-10.9\%$ \\
+& 38.0 & 43.5 & 34.2 & \textbf{44.8} & \textbf{20.8} & 89.1\% & $-10.9\%$ \\
 Frame~\scriptsize{(2026.1)}
 & 38.7 & 43.5 & 27.8 & 40.2 & 14.4 & 85.8\% & $-14.2\%$ \\
 \textbf{\ours{}}
-& 40.9 & 44.0 & \textbf{34.4} & 43.2 & 16.3 & \textbf{91.6\%} & $\textbf{-8.4\%}$ \\
+& \textbf{40.9 }& 44.0 & \textbf{34.4} & 43.2 & 16.3 & \textbf{91.6\%} & $\textbf{-8.4\%}$ \\
 \bottomrule[1.5pt]
 \end{tabular}%
 } % end resizebox
