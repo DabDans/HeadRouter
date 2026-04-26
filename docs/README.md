@@ -2,7 +2,7 @@
 
 This directory contains the GitHub Pages entrypoint for:
 
-<https://dabdans.github.io/Headrouter_arxiv/>
+<https://dabdans.github.io/HeadRouter/>
 
 ## Contents
 
