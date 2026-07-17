@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+
+# Models, datasets, and generated experiment artifacts
+checkpoints/
+/models/
+datasets/
+data/
+results/
+outputs/
+logs/
+slurm-*.out
+slurm-*.err
+slurm_*.log
+*.ckpt
+*.safetensors
+*.npz
+
+# Credentials and local configuration
+.env
+.env.*
+*.pem
+*.key
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/

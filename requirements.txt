@@ -1,0 +1,6 @@
+torch>=2.1
+transformers>=4.52,<4.53
+accelerate>=0.30
+qwen-omni-utils>=0.0.4
+numpy>=1.24
+soundfile>=0.12
