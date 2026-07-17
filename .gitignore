@@ -12,7 +12,7 @@ dist/
 
 # Models, datasets, and generated experiment artifacts
 checkpoints/
-models/
+/models/
 datasets/
 data/
 results/

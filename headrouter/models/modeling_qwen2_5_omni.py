@@ -69,85 +69,85 @@ def spectral_score_smoothing(
 ) -> torch.Tensor:
     """
     Apply Spectral Score Smoothing (SSS) to importance scores.
-    
+
     SSS uses FFT-based low-pass filtering to smooth attention scores,
     preserving temporal continuity in audio tokens. This helps maintain
     coherent acoustic units (phonemes, words) instead of fragmented tokens.
-    
+
     Args:
         scores: [Seq_Len] or [Batch, Seq_Len] importance scores
         alpha: Mixing ratio (0=original, 1=fully smoothed)
         energy_threshold: Energy threshold for adaptive frequency cutoff (0.0-1.0)
-        
+
     Returns:
         Smoothed scores with same shape as input
     """
     if alpha == 0.0:
         return scores
-    
+
     # Handle 1D input
     squeeze_output = False
     if scores.dim() == 1:
         scores = scores.unsqueeze(0)
         squeeze_output = True
-    
+
     B, L = scores.shape
     device = scores.device
     dtype = scores.dtype
-    
+
     # Handle short sequences
     if L < 4:
         if squeeze_output:
             return scores.squeeze(0)
         return scores
-    
+
     # FFT-based smoothing
     scores_float = scores.float()
-    
+
     # Compute FFT
     fft_scores = torch.fft.rfft(scores_float, dim=-1)
     n_freq = fft_scores.shape[-1]
-    
+
     # Compute energy distribution and find adaptive cutoff
     power_spectrum = torch.abs(fft_scores) ** 2
     total_energy = power_spectrum.sum(dim=-1, keepdim=True)
     cumulative_energy = torch.cumsum(power_spectrum, dim=-1)
-    
+
     # Find cutoff frequency that preserves energy_threshold of energy
     energy_ratio = cumulative_energy / (total_energy + 1e-8)
-    
+
     # Create frequency filter based on energy threshold
     freq_indices = torch.arange(n_freq, device=device, dtype=torch.float32)
-    
+
     # Find approximate cutoff point for each batch
     cutoff_mask = (energy_ratio < energy_threshold).float()
     cutoff_mask[..., 0] = 1.0  # Always keep DC component
-    
+
     cutoff_idx = cutoff_mask.sum(dim=-1, keepdim=True).clamp(min=1, max=n_freq-1)
-    
+
     # Create smooth Gaussian-like filter
     sigma = cutoff_idx * 0.3  # Transition smoothness
     filter_weights = torch.exp(-0.5 * ((freq_indices.unsqueeze(0) - cutoff_idx) / (sigma + 1e-8)) ** 2)
     filter_weights = filter_weights.clamp(0, 1)
-    
+
     # Ensure low frequencies are kept
     for i in range(n_freq):
         mask = freq_indices[i] < cutoff_idx.squeeze(-1)
         filter_weights[:, i] = torch.where(mask, torch.ones_like(filter_weights[:, i]), filter_weights[:, i])
-    
+
     # Apply filter
     filtered_fft = fft_scores * filter_weights
-    
+
     # Inverse FFT
     smoothed_scores = torch.fft.irfft(filtered_fft, n=L)
     smoothed_scores = smoothed_scores.to(dtype)
-    
+
     # Mix original and smoothed
     output = (1 - alpha) * scores + alpha * smoothed_scores
-    
+
     if squeeze_output:
         output = output.squeeze(0)
-    
+
     return output
 
 
@@ -159,10 +159,10 @@ def convolutional_score_smoothing(
 ) -> torch.Tensor:
     """
     Apply Convolutional Score Smoothing (CSS) to importance scores.
-    
+
     CSS uses 1D convolution with various kernel types to smooth scores,
     providing an alternative to FFT-based SSS with lower computational cost.
-    
+
     Args:
         scores: [Seq_Len] or [Batch, Seq_Len] importance scores
         alpha: Mixing ratio (0=original, 1=fully smoothed)
@@ -172,36 +172,36 @@ def convolutional_score_smoothing(
             - "savgol": Savitzky-Golay like kernel (preserves shape better)
             - "moving_avg": Simple moving average
             - "triangle": Triangle/tent kernel
-        
+
     Returns:
         Smoothed scores with same shape as input
     """
     if alpha == 0.0:
         return scores
-    
+
     # Handle 1D input
     squeeze_output = False
     if scores.dim() == 1:
         scores = scores.unsqueeze(0)
         squeeze_output = True
-    
+
     B, L = scores.shape
     device = scores.device
     dtype = scores.dtype
-    
+
     # Handle short sequences
     if L < kernel_size:
         if squeeze_output:
             return scores.squeeze(0)
         return scores
-    
+
     # Ensure kernel size is odd
     if kernel_size % 2 == 0:
         kernel_size += 1
-    
+
     # Create kernel based on type
     half_k = kernel_size // 2
-    
+
     if smoothing_type == "gaussian":
         # Gaussian kernel
         sigma = kernel_size / 6.0  # ~3 sigma on each side
@@ -227,26 +227,26 @@ def convolutional_score_smoothing(
         sigma = kernel_size / 6.0
         x = torch.arange(-half_k, half_k + 1, device=device, dtype=torch.float32)
         kernel = torch.exp(-0.5 * (x / sigma) ** 2)
-    
+
     # Normalize kernel
     kernel = kernel / kernel.sum()
     kernel = kernel.view(1, 1, -1)  # [1, 1, kernel_size]
-    
+
     # Apply convolution with padding
     scores_float = scores.float().unsqueeze(1)  # [B, 1, L]
     padding = half_k
-    
+
     # Reflect padding to handle boundaries better
     padded = torch.nn.functional.pad(scores_float, (padding, padding), mode='reflect')
     smoothed = torch.nn.functional.conv1d(padded, kernel)
     smoothed = smoothed.squeeze(1).to(dtype)  # [B, L]
-    
+
     # Mix original and smoothed
     output = (1 - alpha) * scores + alpha * smoothed
-    
+
     if squeeze_output:
         output = output.squeeze(0)
-    
+
     return output
 
 
@@ -461,10 +461,10 @@ def compute_hidden_state_importance(
 ) -> torch.Tensor:
     """
     Compute importance scores for audio tokens based on hidden states.
-    
+
     This is an attention-free method that doesn't require output_attentions=True,
     making it compatible with FlashAttention2 without fallback.
-    
+
     Args:
         hidden_states: [Batch, Seq_Len, Hidden_Dim] hidden states
         audio_start: Start index of audio tokens
@@ -474,28 +474,28 @@ def compute_hidden_state_importance(
             - "variance": Variance across hidden dimensions
             - "entropy": Entropy-like measure of hidden state distribution
             - "gradient_proxy": Approximation using activation differences
-        
+
     Returns:
         Importance scores [audio_length]
     """
     # Extract audio token hidden states
     audio_hidden = hidden_states[0, audio_start:audio_end, :]  # [audio_len, hidden_dim]
-    
+
     if method == "l2_norm":
         # L2 norm: tokens with larger activation magnitudes are more important
         importance = torch.norm(audio_hidden, p=2, dim=-1)
-    
+
     elif method == "variance":
         # Variance: tokens with more varied activations across dimensions
         importance = torch.var(audio_hidden, dim=-1)
-    
+
     elif method == "entropy":
         # Entropy-like: measure of information content
         # Normalize to probabilities and compute entropy
         audio_abs = torch.abs(audio_hidden) + 1e-8
         probs = audio_abs / audio_abs.sum(dim=-1, keepdim=True)
         importance = -torch.sum(probs * torch.log(probs + 1e-8), dim=-1)
-    
+
     elif method == "gradient_proxy":
         # Gradient proxy: tokens that differ significantly from neighbors
         # Approximate gradient magnitude without actual backprop
@@ -503,11 +503,11 @@ def compute_hidden_state_importance(
         diff_left = audio_hidden - padded[0, :, :-2].T
         diff_right = audio_hidden - padded[0, :, 2:].T
         importance = (torch.norm(diff_left, dim=-1) + torch.norm(diff_right, dim=-1)) / 2
-    
+
     else:
         # Default to L2 norm
         importance = torch.norm(audio_hidden, p=2, dim=-1)
-    
+
     return importance
 
 
@@ -517,16 +517,16 @@ def compute_head_weighted_attention(
 ) -> torch.Tensor:
     """
     Compute weighted average of attention across heads.
-    
+
     Args:
         attention_weights: [Batch, Heads, Query_Len, Key_Len] attention weights
         head_weights: Optional [Heads] or [Batch, Heads] head importance weights
-        
+
     Returns:
         Weighted attention [Batch, Query_Len, Key_Len]
     """
     B, H, Q, K = attention_weights.shape
-    
+
     if head_weights is None:
         # Uniform weights
         weighted_attn = attention_weights.mean(dim=1)
@@ -535,13 +535,13 @@ def compute_head_weighted_attention(
             head_weights = head_weights.view(1, H, 1, 1)
         elif head_weights.dim() == 2:
             head_weights = head_weights.view(B, H, 1, 1)
-        
+
         # Normalize weights
         head_weights = head_weights / (head_weights.sum(dim=1, keepdim=True) + 1e-8)
-        
+
         # Weighted sum
         weighted_attn = (attention_weights * head_weights).sum(dim=1)
-    
+
     return weighted_attn
 
 
@@ -557,30 +557,30 @@ def compute_modulation_head_weights(
 ) -> torch.Tensor:
     """
     Stage 1 head weighting based on modulation spectrum (AM-FFT).
-    
+
     Heads whose attention pattern has more high-frequency modulation
     (>8 Hz, corresponding to phoneme-level changes) get higher weight.
     This preserves fine-grained acoustic detail during early pruning.
-    
+
     Args:
         per_head_attn: [H, N_audio] attention for each head
         tau: softmax temperature (lower = sharper)
         fps: audio token rate in Hz (Qwen ≈ 50 Hz)
         high_freq_cutoff: boundary between syllable and phoneme bands (Hz)
-        
+
     Returns:
         head_weights: [H] normalized weights
     """
     H, N = per_head_attn.shape
     device = per_head_attn.device
     orig_dtype = per_head_attn.dtype
-    
+
     # FFT requires float32 (BFloat16 not supported)
     attn_f32 = per_head_attn.float()
-    
+
     freqs = torch.fft.rfftfreq(N, d=1.0 / fps).to(device)
     high_mask = freqs > high_freq_cutoff
-    
+
     ratios = []
     for h in range(H):
         signal = attn_f32[h] - attn_f32[h].mean()
@@ -590,7 +590,7 @@ def compute_modulation_head_weights(
         total_energy = fft_mag.sum() + 1e-10
         high_energy = fft_mag[high_mask].sum()
         ratios.append(high_energy / total_energy)
-    
+
     ratios = torch.stack(ratios)
     return F.softmax(ratios / tau, dim=0).to(orig_dtype)
 
@@ -603,22 +603,22 @@ def compute_hybrid_head_weights(
 ) -> torch.Tensor:
     """
     Stage 2 head weighting: hybrid entropy + diversity.
-    
+
     - Entropy: low-entropy heads (focused attention) get higher weight
     - Diversity: heads with unique patterns (different from other heads) get higher weight
     - Layer-adaptive mixing: deeper layers rely more on entropy
-    
+
     Args:
         per_head_attn: [H, N_audio] attention for each head
         layer_idx: current layer index
         total_layers: total number of decoder layers
         tau: softmax temperature
-        
+
     Returns:
         head_weights: [H] normalized weights
     """
     H, N = per_head_attn.shape
-    
+
     # --- Entropy component ---
     p = per_head_attn / (per_head_attn.sum(dim=1, keepdim=True) + 1e-10)
     entropy = -(p * torch.log(p + 1e-10)).sum(dim=1)  # [H]
@@ -626,21 +626,21 @@ def compute_hybrid_head_weights(
     max_entropy = torch.log(torch.tensor(float(N), device=p.device))
     entropy_norm = entropy / (max_entropy + 1e-10)
     entropy_score = -entropy_norm  # low entropy → high score
-    
+
     # --- Diversity component ---
     normed = F.normalize(per_head_attn, dim=1)  # [H, N]
     cos_matrix = normed @ normed.T  # [H, H]
     # Average cosine similarity with all other heads
     avg_cos = (cos_matrix.sum(dim=1) - 1) / max(H - 1, 1)  # [H], exclude self
     diversity = 1.0 - avg_cos  # high diversity → different from others
-    
+
     # --- Layer-adaptive mixing ---
     depth = layer_idx / total_layers
     if depth < 0.85:
         alpha = 0.6  # balanced, slightly entropy-favoring
     else:
         alpha = 0.8  # deep layers: entropy dominates
-    
+
     combined = alpha * entropy_score + (1 - alpha) * diversity
     return F.softmax(combined / tau, dim=0)
 
@@ -654,55 +654,55 @@ def apply_edge_protection(
 ) -> torch.Tensor:
     """
     Select top-k tokens with edge protection.
-    
+
     Forces the first and last `edge_ratio` of audio tokens to always be kept,
     then selects the remaining tokens from the interior based on importance.
-    
+
     Args:
         importance_scores: [N_audio] importance scores
         n_audio: total number of audio tokens
         num_to_keep: target number of tokens to keep
         edge_ratio: fraction of tokens at each boundary to protect (default 5%)
         device: target device
-        
+
     Returns:
         keep_indices: [num_to_keep] sorted indices (relative to audio start)
     """
     if device is None:
         device = importance_scores.device
-    
+
     edge_count = max(1, int(n_audio * edge_ratio))
-    
+
     # Edge tokens are always kept
     edge_head = torch.arange(0, edge_count, device=device)
     edge_tail = torch.arange(n_audio - edge_count, n_audio, device=device)
     protected = torch.cat([edge_head, edge_tail])
     n_protected = protected.shape[0]
-    
+
     if num_to_keep <= n_protected:
         # Even fewer tokens requested than protected — just return protected (truncated)
         return protected[:num_to_keep].sort().values
-    
+
     # Select remaining from interior
     n_interior_keep = num_to_keep - n_protected
     interior_start = edge_count
     interior_end = n_audio - edge_count
-    
+
     if interior_end <= interior_start:
         # Audio too short for meaningful interior; return all
         return torch.arange(n_audio, device=device)[:num_to_keep].sort().values
-    
+
     interior_scores = importance_scores[interior_start:interior_end]
     interior_topk = interior_scores.topk(min(n_interior_keep, interior_scores.shape[0])).indices
     interior_indices = interior_topk + interior_start
-    
+
     keep_indices = torch.cat([protected, interior_indices])
     return keep_indices.sort().values
 
 
 # ====================================================================
 # AudioKV: Audio Head Importance-Aware Token Pruning
-# Based on ACL2026 paper: AudioKV: KV Cache Eviction in Efficient 
+# Based on ACL2026 paper: AudioKV: KV Cache Eviction in Efficient
 # Large Audio Language Models
 # ====================================================================
 
@@ -716,56 +716,56 @@ def load_audio_head_weights(
 ) -> Dict[Tuple[int, int], float]:
     """
     Load pre-computed audio head importance weights from JSON file.
-    
+
     The weights are computed offline using ASR word-level alignment:
-    - For each attention head (layer, head), we measure how often its 
+    - For each attention head (layer, head), we measure how often its
       top-K attended tokens fall within the ground-truth audio token spans
       corresponding to the decoded words.
     - Heads with higher hit ratios are considered more "audio-critical"
-    
+
     Args:
         weights_path: Path to the JSON file containing head importance scores.
                      If None, uses default path based on model_name and topk.
         model_name: Model identifier for default path lookup
         topk: Top-K value used in the importance calculation
-        
+
     Returns:
         Dictionary mapping (layer, head) tuples to importance scores
     """
     global _AUDIO_HEAD_WEIGHTS_CACHE
-    
+
     cache_key = (weights_path, model_name, topk)
     if cache_key in _AUDIO_HEAD_WEIGHTS_CACHE:
         return _AUDIO_HEAD_WEIGHTS_CACHE[cache_key]
-    
+
     if weights_path is None:
         logger.info("No AudioKV weights path supplied; using uniform head weights")
-    
+
     head_weights = {}
-    
+
     if weights_path and os.path.exists(weights_path):
         try:
             with open(weights_path, 'r') as f:
                 data = json.load(f)
-            
+
             for key, stats in data.items():
                 if key.startswith('L') and '_H' in key:
                     # Parse "L5_H14" format
                     parts = key.split('_')
                     layer = int(parts[0][1:])  # Remove 'L' prefix
                     head = int(parts[1][1:])   # Remove 'H' prefix
-                    
+
                     # Use importance_score as the weight
                     # This combines hit_ratio, attn_ratio, and coverage_ratio
                     importance = stats.get('importance_score', 0.0)
                     head_weights[(layer, head)] = importance
-            
+
             logger.info(f"Loaded audio head weights from {weights_path}: {len(head_weights)} heads")
         except Exception as e:
             logger.warning(f"Failed to load audio head weights from {weights_path}: {e}")
     else:
         logger.warning(f"Audio head weights file not found: {weights_path}")
-    
+
     _AUDIO_HEAD_WEIGHTS_CACHE[cache_key] = head_weights
     return head_weights
 
@@ -780,7 +780,7 @@ def get_layer_head_weights(
 ) -> torch.Tensor:
     """
     Get head importance weights for a specific layer.
-    
+
     Args:
         head_weights_dict: Dictionary mapping (layer, head) to importance scores
         layer_idx: Layer index
@@ -788,12 +788,12 @@ def get_layer_head_weights(
         device: Target device
         dtype: Target dtype
         normalize: Whether to normalize weights to sum to 1
-        
+
     Returns:
         Tensor of shape [num_heads] with importance weights
     """
     weights = torch.zeros(num_heads, device=device, dtype=dtype)
-    
+
     for h in range(num_heads):
         key = (layer_idx, h)
         if key in head_weights_dict:
@@ -801,10 +801,10 @@ def get_layer_head_weights(
         else:
             # Default weight for heads not in the dictionary
             weights[h] = 0.1  # Small default weight
-    
+
     if normalize and weights.sum() > 0:
         weights = weights / weights.sum()
-    
+
     return weights
 
 
@@ -821,13 +821,13 @@ def compute_text_guided_attention_scores(
 ) -> torch.Tensor:
     """
     Compute text-guided attention scores for audio tokens.
-    
+
     This implements the text-guided attention mechanism from HAWK paper:
     - Use text tokens as queries
     - Use audio tokens as keys
     - Compute attention scores WITHOUT positional encoding (RoPE)
       to ensure attention depends solely on semantic correspondence
-    
+
     Args:
         hidden_states: [Batch, Seq_Len, Hidden_Dim] hidden states
         audio_start: Start index of audio tokens
@@ -838,39 +838,39 @@ def compute_text_guided_attention_scores(
         k_proj: Key projection layer
         num_heads: Number of attention heads
         head_dim: Dimension per head
-        
+
     Returns:
         Attention scores [num_audio_tokens] averaged over text queries and heads
     """
     batch_size = hidden_states.shape[0]
-    
+
     # Extract text and audio hidden states
     text_hidden = hidden_states[:, text_start:text_end, :]  # [B, N_text, D]
     audio_hidden = hidden_states[:, audio_start:audio_end, :]  # [B, N_audio, D]
-    
+
     # Compute Q and K projections (without RoPE for position-agnostic attention)
     Q = q_proj(text_hidden)  # [B, N_text, D]
     K = k_proj(audio_hidden)  # [B, N_audio, D]
-    
+
     # Reshape to [B, num_heads, seq_len, head_dim]
     N_text = Q.shape[1]
     N_audio = K.shape[1]
-    
+
     Q = Q.view(batch_size, N_text, num_heads, head_dim).transpose(1, 2)  # [B, H, N_text, head_dim]
     K = K.view(batch_size, N_audio, num_heads, head_dim).transpose(1, 2)  # [B, H, N_audio, head_dim]
-    
+
     # Compute attention scores (without softmax for raw importance)
     # A[h, i, j] = Q[h, i] · K[h, j]^T / sqrt(d_k)
     scale = 1.0 / math.sqrt(head_dim)
     attn_scores = torch.matmul(Q, K.transpose(-2, -1)) * scale  # [B, H, N_text, N_audio]
-    
+
     # Apply softmax over audio tokens (keys) for each text token (query)
     attn_probs = F.softmax(attn_scores, dim=-1)  # [B, H, N_text, N_audio]
-    
+
     # Average over text tokens to get per-audio-token importance for each head
     # This gives: for each head, how much attention each audio token receives on average
     per_head_audio_importance = attn_probs.mean(dim=2)  # [B, H, N_audio]
-    
+
     return per_head_audio_importance[0]  # [H, N_audio] for batch=0
 
 
@@ -883,14 +883,14 @@ def compute_head_aware_audio_importance(
 ) -> torch.Tensor:
     """
     Compute audio token importance with head-aware weighting.
-    
+
     This implements the HAWK paper's head importance-aware pruning:
     I_k = sum_h (w_h * c_h_k)
-    
+
     where:
     - w_h is the importance weight for head h (from offline ASR analysis)
     - c_h_k is the attention score from head h to audio token k
-    
+
     Args:
         attention_weights: [Batch, Heads, Query_Len, Key_Len] attention weights
         head_importance: [Heads] or [Batch, Heads] importance weights per head
@@ -898,16 +898,16 @@ def compute_head_aware_audio_importance(
         audio_end: End index of audio tokens
         use_last_token: If True, use attention from last token to audio tokens
                        If False, average attention across all query tokens
-        
+
     Returns:
         Importance scores [audio_length] for each audio token
     """
     B, H, Q, K = attention_weights.shape
     device = attention_weights.device
-    
+
     # Extract attention to audio tokens
     audio_attn = attention_weights[:, :, :, audio_start:audio_end]  # [B, H, Q, N_audio]
-    
+
     if use_last_token:
         # Use attention from the last token (typically the instruction/query token)
         # This is the "text-guided" attention
@@ -915,19 +915,19 @@ def compute_head_aware_audio_importance(
     else:
         # Average attention across all query positions
         audio_attn = audio_attn.mean(dim=2)  # [B, H, N_audio]
-    
+
     # Reshape head importance for broadcasting
     if head_importance.dim() == 1:
         head_importance = head_importance.view(1, H, 1)  # [1, H, 1]
     elif head_importance.dim() == 2:
         head_importance = head_importance.unsqueeze(-1)  # [B, H, 1]
-    
+
     # Normalize head importance
     head_importance = head_importance / (head_importance.sum(dim=1, keepdim=True) + 1e-8)
-    
+
     # Weighted sum across heads: I_k = sum_h (w_h * c_h_k)
     weighted_importance = (audio_attn * head_importance).sum(dim=1)  # [B, N_audio]
-    
+
     return weighted_importance[0]  # [N_audio] for batch=0
 
 
@@ -950,20 +950,20 @@ def compute_hawk_first_layer_importance(
 ) -> Union[torch.Tensor, Tuple[torch.Tensor, dict]]:
     """
     Compute audio token importance using HAWK paper's first layer method.
-    
+
     HAWK Paper Equations (4-7):
     - Eq.4: Q^i = H_t W^i_q, K^i = H_v W^i_k (using first layer projections)
     - Eq.5: A^i = (Q^i)(K^i)^T / sqrt(d_k) (position-agnostic, no RoPE!)
     - Eq.6: c^i_k = (1/N) * sum_j A^i_{j,k} (average over text tokens)
     - Eq.7: I_k = sum_h (w_h * c^i_k) (head importance-weighted sum)
-    
+
     Key insight: This uses the FIRST LAYER's Q/K projections WITHOUT positional
     encoding to get position-agnostic semantic correspondence between text and audio.
-    
+
     Args:
         hidden_states: Input embeddings [Batch, Seq_Len, Hidden_Dim]
         audio_start: Start index of audio tokens
-        audio_end: End index of audio tokens  
+        audio_end: End index of audio tokens
         text_start: Start index of text tokens
         text_end: End index of text tokens
         first_layer_q_proj: Q projection from first decoder layer
@@ -971,7 +971,7 @@ def compute_hawk_first_layer_importance(
         first_layer_head_weights: [num_heads] head importance weights for layer 0
         num_heads: Number of attention heads
         head_dim: Dimension per head
-        
+
     Returns:
         Importance scores [audio_length] for each audio token.
         If return_details=True, returns (importance, details_dict) where details_dict
@@ -980,64 +980,64 @@ def compute_hawk_first_layer_importance(
     batch_size = hidden_states.shape[0]
     device = hidden_states.device
     dtype = hidden_states.dtype
-    
+
     # Extract text and audio hidden states
     text_hidden = hidden_states[:, text_start:text_end, :]  # [B, N_text, D]
     audio_hidden = hidden_states[:, audio_start:audio_end, :]  # [B, N_audio, D]
-    
+
     N_text = text_hidden.shape[1]
     N_audio = audio_hidden.shape[1]
-    
+
     if N_text == 0 or N_audio == 0:
         # Fallback to uniform importance if no text or audio
         fallback = torch.ones(N_audio if N_audio > 0 else 1, device=device, dtype=dtype)
         if return_details:
             return fallback, {"per_head_attention": None, "head_weights": None}
         return fallback
-    
+
     # Eq.4: Compute Q and K using FIRST LAYER projections (NO RoPE!)
     Q = first_layer_q_proj(text_hidden)  # [B, N_text, num_heads * head_dim]
     K = first_layer_k_proj(audio_hidden)  # [B, N_audio, num_kv_heads * head_dim]
-    
+
     # Handle GQA (grouped query attention) - K might have fewer heads
     kv_dim = K.shape[-1]
     num_kv_heads = kv_dim // head_dim
-    
+
     # Reshape to [B, num_heads, seq_len, head_dim]
     Q = Q.view(batch_size, N_text, num_heads, head_dim).transpose(1, 2)  # [B, H, N_text, head_dim]
     K = K.view(batch_size, N_audio, num_kv_heads, head_dim).transpose(1, 2)  # [B, H_kv, N_audio, head_dim]
-    
+
     # Expand K for GQA if needed
     if num_kv_heads < num_heads:
         n_rep = num_heads // num_kv_heads
         K = K[:, :, None, :, :].expand(batch_size, num_kv_heads, n_rep, N_audio, head_dim)
         K = K.reshape(batch_size, num_heads, N_audio, head_dim)
-    
+
     # Eq.5: Position-agnostic attention (NO RoPE, NO positional encoding!)
     scale = 1.0 / math.sqrt(head_dim)
     attn_scores = torch.matmul(Q, K.transpose(-2, -1)) * scale  # [B, H, N_text, N_audio]
-    
+
     # Apply softmax over audio tokens (keys)
     attn_probs = F.softmax(attn_scores, dim=-1)  # [B, H, N_text, N_audio]
-    
+
     # Eq.6: Average over text tokens for each head
     # c^i_k = (1/N) * sum_j A^i_{j,k}
     per_head_audio_importance = attn_probs.mean(dim=2)  # [B, H, N_audio]
-    
+
     # Eq.7: Head importance-weighted sum
     # I_k = sum_h (w_h * c^i_k)
     head_weights = first_layer_head_weights.view(1, num_heads, 1)  # [1, H, 1]
     head_weights_norm = head_weights / (head_weights.sum(dim=1, keepdim=True) + 1e-8)  # Normalize
-    
+
     importance = (per_head_audio_importance * head_weights_norm).sum(dim=1)  # [B, N_audio]
-    
+
     if return_details:
         details = {
             "per_head_attention": per_head_audio_importance[0].detach().cpu().float(),  # [H, N_audio]
             "head_weights": first_layer_head_weights.detach().cpu().float(),  # [H]
         }
         return importance[0], details
-    
+
     return importance[0]  # [N_audio] for batch=0
 
 
@@ -1059,25 +1059,25 @@ def compute_hawk_first_layer_importance_with_rope(
 ) -> Union[torch.Tensor, Tuple[torch.Tensor, dict]]:
     """
     ABLATION: Compute audio token importance WITH RoPE positional encoding.
-    
+
     This is an ablation study version of compute_hawk_first_layer_importance.
     The key difference is that this version APPLIES RoPE to Q and K before
     computing attention scores, making the attention position-aware.
-    
+
     HAWK Paper Equations (4-7) modified:
     - Eq.4: Q^i = H_t W^i_q, K^i = H_v W^i_k
     - Eq.4': Q'^i = RoPE(Q^i), K'^i = RoPE(K^i)  [ABLATION: add RoPE]
     - Eq.5': A^i = (Q'^i)(K'^i)^T / sqrt(d_k)   [Position-AWARE attention]
     - Eq.6: c^i_k = (1/N) * sum_j A^i_{j,k}
     - Eq.7: I_k = sum_h (w_h * c^i_k)
-    
+
     This ablation helps verify the importance of position-agnostic attention
     in the HAWK paper's method.
-    
+
     Args:
         hidden_states: Input embeddings [Batch, Seq_Len, Hidden_Dim]
         audio_start: Start index of audio tokens
-        audio_end: End index of audio tokens  
+        audio_end: End index of audio tokens
         text_start: Start index of text tokens
         text_end: End index of text tokens
         first_layer_q_proj: Q projection from first decoder layer
@@ -1088,42 +1088,42 @@ def compute_hawk_first_layer_importance_with_rope(
         rotary_emb: RoPE embedding module
         position_ids: Position IDs [3, B, Seq_Len] for multimodal RoPE
         mrope_section: MRoPE section config from model rope_scaling["mrope_section"]
-        
+
     Returns:
         Importance scores [audio_length] for each audio token
     """
     batch_size = hidden_states.shape[0]
     device = hidden_states.device
     dtype = hidden_states.dtype
-    
+
     # Extract text and audio hidden states
     text_hidden = hidden_states[:, text_start:text_end, :]  # [B, N_text, D]
     audio_hidden = hidden_states[:, audio_start:audio_end, :]  # [B, N_audio, D]
-    
+
     N_text = text_hidden.shape[1]
     N_audio = audio_hidden.shape[1]
-    
+
     if N_text == 0 or N_audio == 0:
         return torch.ones(N_audio if N_audio > 0 else 1, device=device, dtype=dtype)
-    
+
     # Eq.4: Compute Q and K using layer projections
     Q = first_layer_q_proj(text_hidden)  # [B, N_text, num_heads * head_dim]
     K = first_layer_k_proj(audio_hidden)  # [B, N_audio, num_kv_heads * head_dim]
-    
+
     # Handle GQA
     kv_dim = K.shape[-1]
     num_kv_heads = kv_dim // head_dim
-    
+
     # Reshape to [B, num_heads, seq_len, head_dim]
     Q = Q.view(batch_size, N_text, num_heads, head_dim).transpose(1, 2)
     K = K.view(batch_size, N_audio, num_kv_heads, head_dim).transpose(1, 2)
-    
+
     # Expand K for GQA if needed
     if num_kv_heads < num_heads:
         n_rep = num_heads // num_kv_heads
         K = K[:, :, None, :, :].expand(batch_size, num_kv_heads, n_rep, N_audio, head_dim)
         K = K.reshape(batch_size, num_heads, N_audio, head_dim)
-    
+
     # ============================================================
     # ABLATION: Apply RoPE to Q and K (making attention position-aware)
     # ============================================================
@@ -1131,17 +1131,17 @@ def compute_hawk_first_layer_importance_with_rope(
     # position_ids shape: [3, B, Seq_Len] for multimodal RoPE
     text_position_ids = position_ids[:, :, text_start:text_end]
     audio_position_ids = position_ids[:, :, audio_start:audio_end]
-    
+
     # Get cos/sin for text positions (use first modality dimension as proxy)
     # rotary_emb forward expects: (hidden_states, position_ids) -> (cos, sin)
     # Create dummy hidden states for shape
     dummy_text = text_hidden  # [B, N_text, D]
     dummy_audio = audio_hidden  # [B, N_audio, D]
-    
+
     # Get RoPE embeddings
     cos_text, sin_text = rotary_emb(dummy_text, text_position_ids)
     cos_audio, sin_audio = rotary_emb(dummy_audio, audio_position_ids)
-    
+
     # Apply RoPE in a way consistent with Qwen-Omni MRoPE implementation
     if mrope_section is not None:
         Q_rope, _ = apply_multimodal_rotary_pos_emb(Q, Q, cos_text, sin_text, mrope_section)
@@ -1154,30 +1154,30 @@ def compute_hawk_first_layer_importance_with_rope(
         sin_k = sin_audio[0]
         Q_rope, _ = apply_rotary_pos_emb(Q, Q, cos_q, sin_q)
         _, K_rope = apply_rotary_pos_emb(K, K, cos_k, sin_k)
-    
+
     # Eq.5': Position-AWARE attention (WITH RoPE)
     scale = 1.0 / math.sqrt(head_dim)
     attn_scores = torch.matmul(Q_rope, K_rope.transpose(-2, -1)) * scale
-    
+
     # Apply softmax over audio tokens
     attn_probs = F.softmax(attn_scores, dim=-1)
-    
+
     # Eq.6: Average over text tokens
     per_head_audio_importance = attn_probs.mean(dim=2)
-    
+
     # Eq.7: Head importance-weighted sum
     head_weights = first_layer_head_weights.view(1, num_heads, 1)
     head_weights_norm = head_weights / (head_weights.sum(dim=1, keepdim=True) + 1e-8)
-    
+
     importance = (per_head_audio_importance * head_weights_norm).sum(dim=1)
-    
+
     if return_details:
         details = {
             "per_head_attention": per_head_audio_importance[0].detach().cpu().float(),  # [H, N_audio]
             "head_weights": first_layer_head_weights.detach().cpu().float(),  # [H]
         }
         return importance[0], details
-    
+
     return importance[0]
 
 
@@ -1200,54 +1200,54 @@ def compute_hawk_first_layer_importance_soft_rope(
 ) -> Union[torch.Tensor, Tuple[torch.Tensor, dict]]:
     """
     Compute audio token importance with Temperature-scaled Soft RoPE.
-    
+
     Instead of full RoPE (which introduces too much local bias) or no RoPE
     (which loses all position info), this method applies a temperature-scaled
     version: the RoPE rotation angles are divided by T before application.
-    
+
     - T = 1.0: Full RoPE (same as hawk_paper_use_rope)
     - T → ∞: No RoPE (same as hawk_paper, position-agnostic)
     - T = 2~10: Soft position awareness with reduced locality bias
-    
+
     This allows the model to perceive weak ordering while keeping attention
     primarily content-driven.
     """
     batch_size = hidden_states.shape[0]
     device = hidden_states.device
     dtype = hidden_states.dtype
-    
+
     text_hidden = hidden_states[:, text_start:text_end, :]
     audio_hidden = hidden_states[:, audio_start:audio_end, :]
     N_text, N_audio = text_hidden.shape[1], audio_hidden.shape[1]
-    
+
     if N_text == 0 or N_audio == 0:
         fallback = torch.ones(N_audio if N_audio > 0 else 1, device=device, dtype=dtype)
         if return_details:
             return fallback, {"per_head_attention": None, "head_weights": None}
         return fallback
-    
+
     # Eq.4: Q and K projections
     Q = first_layer_q_proj(text_hidden)
     K = first_layer_k_proj(audio_hidden)
-    
+
     kv_dim = K.shape[-1]
     num_kv_heads = kv_dim // head_dim
-    
+
     Q = Q.view(batch_size, N_text, num_heads, head_dim).transpose(1, 2)
     K = K.view(batch_size, N_audio, num_kv_heads, head_dim).transpose(1, 2)
-    
+
     if num_kv_heads < num_heads:
         n_rep = num_heads // num_kv_heads
         K = K[:, :, None, :, :].expand(batch_size, num_kv_heads, n_rep, N_audio, head_dim)
         K = K.reshape(batch_size, num_heads, N_audio, head_dim)
-    
+
     # Get standard RoPE cos/sin
     text_position_ids = position_ids[:, :, text_start:text_end]
     audio_position_ids = position_ids[:, :, audio_start:audio_end]
-    
+
     cos_text, sin_text = rotary_emb(text_hidden, text_position_ids)
     cos_audio, sin_audio = rotary_emb(audio_hidden, audio_position_ids)
-    
+
     # Temperature scaling: reconstruct angles, divide by T, recompute cos/sin
     # Apply on full multimodal channels to keep MRoPE-consistent behavior
     theta_text = torch.atan2(sin_text, cos_text)
@@ -1273,25 +1273,25 @@ def compute_hawk_first_layer_importance_soft_rope(
         sin_k = sin_audio_scaled[0]
         Q_rope, _ = apply_rotary_pos_emb(Q, Q, cos_q, sin_q)
         _, K_rope = apply_rotary_pos_emb(K, K, cos_k, sin_k)
-    
+
     # Attention with softened positional encoding
     scale = 1.0 / math.sqrt(head_dim)
     attn_scores = torch.matmul(Q_rope, K_rope.transpose(-2, -1)) * scale
     attn_probs = F.softmax(attn_scores, dim=-1)
-    
+
     per_head_audio_importance = attn_probs.mean(dim=2)
-    
+
     head_weights = first_layer_head_weights.view(1, num_heads, 1)
     head_weights_norm = head_weights / (head_weights.sum(dim=1, keepdim=True) + 1e-8)
     importance = (per_head_audio_importance * head_weights_norm).sum(dim=1)
-    
+
     if return_details:
         details = {
             "per_head_attention": per_head_audio_importance[0].detach().cpu().float(),
             "head_weights": first_layer_head_weights.detach().cpu().float(),
         }
         return importance[0], details
-    
+
     return importance[0]
 
 
@@ -1304,22 +1304,22 @@ def get_first_layer_head_weights(
 ) -> torch.Tensor:
     """
     Get HAWK head weights for a specific layer.
-    
+
     HAWK paper mode uses text-guided attention from layer (M-1) for pruning at layer M.
     The head weights are learned from ablation experiments.
-    
+
     Args:
         hawk_weights: Head weights dict from load_hawk_head_weights()
         num_heads: Number of attention heads
         device: Target device
         dtype: Target dtype
         target_layer: The layer to get weights for (default: 0 for M=1)
-        
+
     Returns:
         Tensor of shape [num_heads] with head weights for the target layer
     """
     weights = torch.zeros(num_heads, device=device, dtype=dtype)
-    
+
     for head_idx in range(num_heads):
         key = (target_layer, head_idx)
         if key in hawk_weights:
@@ -1327,13 +1327,13 @@ def get_first_layer_head_weights(
         else:
             # Default uniform weight for missing heads
             weights[head_idx] = 1.0 / num_heads
-    
+
     # Normalize
     if weights.sum() > 0:
         weights = weights / weights.sum()
     else:
         weights = torch.ones(num_heads, device=device, dtype=dtype) / num_heads
-    
+
     return weights
 
 
@@ -1345,13 +1345,13 @@ def select_audio_critical_heads(
 ) -> List[int]:
     """
     Select top-K audio-critical heads for a given layer.
-    
+
     Args:
         head_weights_dict: Dictionary mapping (layer, head) to importance scores
         layer_idx: Layer index
         num_heads: Number of attention heads
         top_k: Number of top heads to select
-        
+
     Returns:
         List of head indices that are most audio-critical
     """
@@ -1360,11 +1360,11 @@ def select_audio_critical_heads(
         key = (layer_idx, h)
         score = head_weights_dict.get(key, 0.0)
         head_scores.append((h, score))
-    
+
     # Sort by score descending and take top-k
     head_scores.sort(key=lambda x: x[1], reverse=True)
     top_heads = [h for h, _ in head_scores[:top_k]]
-    
+
     return top_heads
 
 
@@ -1386,10 +1386,10 @@ def apply_head_ablation(
 ) -> torch.Tensor:
     """
     Apply head ablation by zeroing out the output of specified attention heads.
-    
+
     This is used to measure the importance of each head by evaluating model
     performance when that head is "removed" (output set to zero).
-    
+
     Args:
         attn_output: Attention output tensor of shape [batch, seq_len, num_heads, head_dim]
                      or [batch, num_heads, seq_len, head_dim]
@@ -1399,10 +1399,10 @@ def apply_head_ablation(
         ablated_heads: Dict mapping layer_idx -> list of head indices to ablate
                        Example: {5: [14], 10: [3, 7]} means ablate head 14 in layer 5,
                        and heads 3,7 in layer 10
-    
+
     Returns:
         Modified attention output with ablated heads zeroed out
-    
+
     Reference:
         HAWK paper: "We compute head weights using ablation data from several
         widely used benchmark datasets... S_{i,j} as the model's score after
@@ -1410,31 +1410,31 @@ def apply_head_ablation(
     """
     if not ablated_heads or layer_idx not in ablated_heads:
         return attn_output
-    
+
     heads_to_ablate = ablated_heads[layer_idx]
     if not heads_to_ablate:
         return attn_output
-    
+
     # Determine tensor shape: [batch, seq, heads, head_dim] or [batch, heads, seq, head_dim]
     # Based on Qwen2_5OmniAttention, after transpose(1,2), shape is [batch, heads, seq, head_dim]
     # But before o_proj, it's reshaped to [batch, seq, num_heads * head_dim]
-    
+
     bsz = attn_output.shape[0]
-    
+
     if attn_output.dim() == 3:
         # Shape: [batch, seq_len, num_heads * head_dim]
         seq_len = attn_output.shape[1]
         # Reshape to [batch, seq_len, num_heads, head_dim]
         attn_output = attn_output.view(bsz, seq_len, num_heads, head_dim)
-        
+
         # Zero out ablated heads
         for head_idx in heads_to_ablate:
             if 0 <= head_idx < num_heads:
                 attn_output[:, :, head_idx, :] = 0.0
-        
+
         # Reshape back
         attn_output = attn_output.view(bsz, seq_len, num_heads * head_dim)
-        
+
     elif attn_output.dim() == 4:
         # Shape: [batch, num_heads, seq_len, head_dim] or [batch, seq_len, num_heads, head_dim]
         if attn_output.shape[1] == num_heads:
@@ -1447,24 +1447,24 @@ def apply_head_ablation(
             for head_idx in heads_to_ablate:
                 if 0 <= head_idx < num_heads:
                     attn_output[:, :, head_idx, :] = 0.0
-    
+
     return attn_output
 
 
 def check_head_ablation_enabled(config) -> Tuple[bool, Dict[int, List[int]]]:
     """
     Check if head ablation is enabled in the config.
-    
+
     Returns:
         Tuple of (is_enabled, ablated_heads_dict)
     """
     if not hasattr(config, 'enable_head_ablation') or not config.enable_head_ablation:
         return False, {}
-    
+
     ablated_heads = getattr(config, 'ablated_heads', {})
     if not ablated_heads:
         return False, {}
-    
+
     return True, ablated_heads
 
 
@@ -1487,27 +1487,27 @@ def load_hawk_head_weights(
 ) -> Dict[Tuple[int, int], float]:
     """
     Load HAWK-style head importance weights computed from ablation experiments.
-    
+
     HAWK weights are computed following the paper's methodology:
     1. For each head h, ablate it and measure delta_h = ablated_acc - baseline_acc
     2. Apply softmax(-delta_h / tau) to get weights (negative delta = important)
     3. Use weights from layer (M-1) for pruning at layer M
-    
+
     Args:
         weights_path: Path to the HAWK weights JSON file. If None, auto-detect based on target_layer.
         model_name: Model identifier for default path lookup
         target_layer: The layer index for head weights (M-1 for pruning at layer M).
                      If None, defaults to layer 0.
-    
+
     Supported JSON formats:
-    
+
     1. Simple format (recommended):
     {
         "layer{N}_weights": [w0, w1, ..., w15],  # 16 weights for Layer N heads
         "temperature": 0.01,
         "method": "softmax(-delta/tau)"
     }
-    
+
     2. Detailed format:
     {
         "method": "HAWK_softmax",
@@ -1517,32 +1517,32 @@ def load_hawk_head_weights(
             ...
         }
     }
-        
+
     Returns:
         Dictionary mapping (layer, head) tuples to importance weights
     """
     global _HAWK_HEAD_WEIGHTS_CACHE
-    
+
     # Default to layer 0 if not specified
     if target_layer is None:
         target_layer = 0
-    
+
     cache_key = (weights_path, model_name, target_layer)
     if cache_key in _HAWK_HEAD_WEIGHTS_CACHE:
         return _HAWK_HEAD_WEIGHTS_CACHE[cache_key]
-    
+
     if weights_path is None:
         logger.info("No legacy HAWK weights path supplied; using uniform fallback weights")
         _HAWK_HEAD_WEIGHTS_CACHE[cache_key] = {}
         return {}
-    
+
     head_weights = {}
-    
+
     if weights_path and os.path.exists(weights_path):
         try:
             with open(weights_path, 'r') as f:
                 data = json.load(f)
-            
+
             # Format 1: Simple layer{N}_weights array (HAWK softmax format - recommended)
             layer_key = f"layer{target_layer}_weights"
             if layer_key in data:
@@ -1551,7 +1551,7 @@ def load_hawk_head_weights(
                     head_weights[(target_layer, head_idx)] = float(weight)
                 logger.info(f"Loaded HAWK Layer {target_layer} softmax weights: {len(layer_weights)} heads, "
                            f"method={data.get('method', 'unknown')}, tau={data.get('temperature', 'N/A')}")
-            
+
             # Also check for layer0_weights (backward compatibility)
             elif "layer0_weights" in data and target_layer == 0:
                 layer0_weights = data["layer0_weights"]
@@ -1559,7 +1559,7 @@ def load_hawk_head_weights(
                     head_weights[(0, head_idx)] = float(weight)
                 logger.info(f"Loaded HAWK Layer 0 softmax weights: {len(layer0_weights)} heads, "
                            f"method={data.get('method', 'unknown')}, tau={data.get('temperature', 'N/A')}")
-            
+
             # Format 2a: Dual-type weights format (weights is a list + layer field)
             # e.g. from aggregate_dual_weights.py: {"type":"semantic","layer":1,"weights":[...]}
             elif "weights" in data and isinstance(data["weights"], list):
@@ -1570,7 +1570,7 @@ def load_hawk_head_weights(
                 wtype = data.get("type", "unknown")
                 logger.info(f"Loaded HAWK {wtype} weights (list format): layer {weight_layer}, "
                            f"{len(layer_weights)} heads, datasets={data.get('datasets', [])}")
-            
+
             # Format 2b: Detailed HAWK softmax format with weights dict
             elif "weights" in data and isinstance(data["weights"], dict):
                 weights_dict = data["weights"]
@@ -1584,7 +1584,7 @@ def load_hawk_head_weights(
                         else:
                             head_weights[(layer, head)] = float(info)
                 logger.info(f"Loaded HAWK detailed weights: {len(head_weights)} heads")
-            
+
             # Format 3: Aggregated HAWK format (legacy)
             elif "head_weights" in data:
                 # Aggregated HAWK format
@@ -1594,12 +1594,12 @@ def load_hawk_head_weights(
                         layer = int(parts[0][1:])
                         head = int(parts[1][1:])
                         head_weights[(layer, head)] = float(weight)
-                        
+
             elif "ablation_results" in data:
                 # Single dataset ablation results - compute weights from deltas
                 ablation_results = data["ablation_results"]
                 deltas = {}
-                
+
                 for key, result in ablation_results.items():
                     if key.startswith('L') and '_H' in key:
                         parts = key.split('_')
@@ -1607,12 +1607,12 @@ def load_hawk_head_weights(
                         head = int(parts[1][1:])
                         delta = result.get('delta', result.get('accuracy_delta', 0.0))
                         deltas[(layer, head)] = delta
-                
+
                 if deltas:
                     # Shift to make non-negative (HAWK formula: S'_{i,j} = ΔS_{i,j} - min_i(ΔS_{i,j}))
                     min_delta = min(deltas.values())
                     shifted_deltas = {k: v - min_delta for k, v in deltas.items()}
-                    
+
                     # L1 normalize
                     total = sum(shifted_deltas.values())
                     if total > 0:
@@ -1628,20 +1628,20 @@ def load_hawk_head_weights(
                         parts = key.split('_')
                         layer = int(parts[0][1:])
                         head = int(parts[1][1:])
-                        
+
                         if isinstance(stats, dict):
                             importance = stats.get('weight', stats.get('importance_score', 0.0))
                         else:
                             importance = float(stats)
                         head_weights[(layer, head)] = importance
-            
+
             logger.info(f"Loaded HAWK head weights from {weights_path}: {len(head_weights)} heads")
-            
+
         except Exception as e:
             logger.warning(f"Failed to load HAWK head weights from {weights_path}: {e}")
     else:
         logger.warning(f"HAWK head weights file not found: {weights_path}")
-    
+
     _HAWK_HEAD_WEIGHTS_CACHE[cache_key] = head_weights
     return head_weights
 
@@ -1656,7 +1656,7 @@ def get_hawk_layer_weights(
 ) -> torch.Tensor:
     """
     Get HAWK head weights for a specific layer as a tensor.
-    
+
     Args:
         hawk_weights: Dictionary from load_hawk_head_weights()
         layer_idx: The layer index to get weights for
@@ -1664,24 +1664,24 @@ def get_hawk_layer_weights(
         device: Target device
         dtype: Target dtype
         normalize: Whether to L1 normalize the weights
-        
+
     Returns:
         Tensor of shape [num_heads] with importance weights for each head
     """
     weights = torch.zeros(num_heads, device=device, dtype=dtype)
-    
+
     for head_idx in range(num_heads):
         key = (layer_idx, head_idx)
         if key in hawk_weights:
             weights[head_idx] = hawk_weights[key]
-    
+
     # Normalize if requested and non-zero
     if normalize and weights.sum() > 0:
         weights = weights / weights.sum()
     elif normalize:
         # Uniform weights if all zeros
         weights = torch.ones(num_heads, device=device, dtype=dtype) / num_heads
-    
+
     return weights
 
 
@@ -1692,19 +1692,19 @@ def load_head_weights_auto(
 ) -> Tuple[Dict[Tuple[int, int], float], str]:
     """
     Automatically detect and load head weights from either HAWK or AudioKV format.
-    
+
     Args:
         weights_path: Path to weights file
         weights_type: "hawk", "audiokv", or "auto" for auto-detection
         model_name: Model name for default paths
-        
+
     Returns:
         Tuple of (head_weights_dict, detected_type)
     """
     if weights_path and os.path.exists(weights_path):
         with open(weights_path, 'r') as f:
             data = json.load(f)
-        
+
         # Auto-detect format
         if weights_type == "auto":
             if "method" in data and "HAWK" in data.get("method", ""):
@@ -1720,7 +1720,7 @@ def load_head_weights_auto(
                     weights_type = "audiokv"
                 else:
                     weights_type = "hawk"  # Default to HAWK
-    
+
     if weights_type == "hawk":
         weights = load_hawk_head_weights(weights_path, model_name)
         return weights, "hawk"
@@ -2993,7 +2993,7 @@ class Qwen2_5OmniAttention(nn.Module):
                 causal_mask = attention_mask[:, :, :, : key_states.shape[-2]]
             else:
                 causal_mask = None
-            
+
             if causal_mask is not None:
                 attn_weights = attn_weights + causal_mask
 
@@ -3432,31 +3432,31 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
         causal_mask = self._update_causal_mask(
             attention_mask, inputs_embeds, cache_position, past_key_values, output_attentions
         )
-        
+
         hidden_states = inputs_embeds
 
         all_hidden_states = () if output_hidden_states else None
         all_self_attns = () if output_attentions else None
         next_decoder_cache = None
-        
+
         # Handle image_layer_idx - could be tuple, int, or False/None
         _K = self.config.image_layer_idx
         if isinstance(_K, tuple):
             K = _K[0] if _K else False
         else:
             K = _K if _K else False
-        
+
         # Handle audio_layer_idx - could be tuple, int, or False/None
         _M = self.config.audio_layer_idx
         if isinstance(_M, tuple):
             M = _M[0] if _M else None
         else:
             M = _M if _M else None
-        
+
         output_attentions=False
         random=self.config.random
         frame=self.config.frame
-        
+
         # HAWK (Spectral Score Smoothing) configuration
         hawk = getattr(self.config, 'hawk', False)  # Enable HAWK mode
         hawk_lite = getattr(self.config, 'hawk_lite', False)  # Enable HAWK-Lite (no attention weights)
@@ -3466,7 +3466,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
         hawk_importance_method = getattr(self.config, 'hawk_importance_method', 'l2_norm')  # l2_norm, variance, entropy, gradient_proxy
         hawk_smoothing_type = getattr(self.config, 'hawk_smoothing_type', 'gaussian')  # gaussian, savgol, moving_avg, triangle
         hawk_kernel_size = getattr(self.config, 'hawk_kernel_size', 5)  # Kernel size for convolutional smoothing
-        
+
         # HAWK Paper Mode: Use first layer Q/K for text-guided attention (Equations 4-7)
         hawk_paper_mode = getattr(self.config, 'hawk_paper_mode', False)  # Use paper's first-layer method
         hawk_head_weights_path = getattr(self.config, 'hawk_head_weights_path', None)  # Path to HAWK weights JSON
@@ -3479,7 +3479,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
         hawk_thermal_steps = getattr(self.config, 'hawk_thermal_steps', 2)
         hawk_thermal_tau = getattr(self.config, 'hawk_thermal_tau', 1.0)
         hawk_thermal_mode = str(getattr(self.config, 'hawk_thermal_mode', 'score')).lower()
-        
+
         # Dynamic head weight method: "ablation" (from JSON), "modulation" (FFT-based), "hybrid" (entropy+diversity)
         hawk_head_weight_method = getattr(self.config, 'hawk_head_weight_method', 'ablation')
 
@@ -3505,18 +3505,18 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                 except (OSError, ValueError, KeyError) as error:
                     logger.warning(f"HeadRouter dynamic routing disabled: {error}")
                     headrouter_dynamic_routing = False
-        
+
         # TopK-Frame Mode: Hybrid of uniform sampling + attention selection
         topk_frame = getattr(self.config, 'topk_frame', False)  # Enable TopK-Frame mode
         topk_frame_oversample_ratio = getattr(self.config, 'topk_frame_oversample_ratio', 2.0)  # Oversample ratio for candidate pool
         topk_frame_use_sss = getattr(self.config, 'topk_frame_use_sss', False)  # Apply SSS smoothing before TopK selection
         topk_frame_sss_alpha = getattr(self.config, 'topk_frame_sss_alpha', 0.3)  # SSS alpha for TopK-Frame
-        
+
         # Window-TopK Mode: Uniform windows + per-window attention selection
         window_topk = getattr(self.config, 'window_topk', False)  # Enable Window-TopK mode
         window_topk_num_windows = getattr(self.config, 'window_topk_num_windows', None)  # Number of windows
         window_topk_min_tokens_per_window = getattr(self.config, 'window_topk_min_tokens_per_window', 1)  # Min tokens per window
-        
+
         # Pre-load layer Q/K projections for HAWK paper mode
         # For M=N pruning, we use layer (M-1) = (N-1)'s Q/K projections and head weights
         hawk_layer_q_proj = None
@@ -3525,11 +3525,11 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
         original_hidden_states = None  # Store input embeddings for text-guided attention
         hawk_target_layer = 0  # Default layer for head weights (M-1)
         hawk_mrope_section = None
-        
+
         if hawk_paper_mode and M and hawk:
             # Determine target layer based on M (pruning layer M uses layer M-1's info)
             hawk_target_layer = max(0, M - 1)
-            
+
             # Get target layer's Q/K projections
             target_layer = self.layers[hawk_target_layer]
             hawk_layer_q_proj = target_layer.self_attn.q_proj
@@ -3537,21 +3537,21 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
             rope_scaling = getattr(target_layer.self_attn, "rope_scaling", None)
             if isinstance(rope_scaling, dict):
                 hawk_mrope_section = rope_scaling.get("mrope_section", None)
-            
+
             # Load head weights for the target layer (auto-detect based on M)
             hawk_weights_dict = load_hawk_head_weights(
                 weights_path=hawk_head_weights_path,
                 model_name="qwen2_5_omni_3B",
                 target_layer=hawk_target_layer,
             )
-            
+
             # Check if weights were loaded successfully
             if not hawk_weights_dict:
                 logger.warning(
                     f"HAWK Paper Mode: No head weights found for layer {hawk_target_layer}. "
                     f"Using uniform weights. Run head ablation to get optimal weights."
                 )
-            
+
             hawk_layer_head_weights = get_first_layer_head_weights(
                 hawk_weights=hawk_weights_dict,
                 num_heads=target_layer.self_attn.num_heads,
@@ -3559,14 +3559,14 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                 dtype=inputs_embeds.dtype,
                 target_layer=hawk_target_layer,
             )
-            
+
             logger.info(f"HAWK Paper Mode: Using layer {hawk_target_layer} for M={M} pruning")
-            
+
             # Store original embeddings (before any layer processing) for text-guided attention
             original_hidden_states = inputs_embeds.clone()
-        
 
-        
+
+
         for idx, decoder_layer in enumerate(self.layers):
             if output_hidden_states:
                 all_hidden_states += (hidden_states,)
@@ -3593,7 +3593,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     retain_token_num = None
                     FASTV_audio_token_length = self.config.audio_token_num if self.config.audio_token_num else None
                     audio_start = self.config.audio_token_start if self.config.audio_token_start else None
-                    
+
                     # Safety check: skip HAWK if audio token info is missing or invalid
                     if audio_start is None or FASTV_audio_token_length is None or FASTV_audio_token_length <= 0:
                         # Fall through to normal processing
@@ -3610,7 +3610,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                         )
                     else:
                         audio_end = audio_start + FASTV_audio_token_length
-                        
+
                         # Validate audio token range
                         if audio_end > seq_length:
                             # Audio tokens extend beyond sequence - skip pruning for safety
@@ -3647,7 +3647,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                             # Pruning layer: apply HAWK with SSS (following frame/dart pattern)
                             device = hidden_states.device
                             last_attention = layer_outputs[1]
-                            
+
                             # ============================================================
                             # HAWK Paper Mode: Use layer (M-1) Q/K for text-guided attention
                             # This follows Equations (4)-(7) from the HAWK paper
@@ -3659,12 +3659,12 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                             if hawk_head_weight_method != "ablation" or headrouter_dynamic_routing:
                                 _hawk_visualize = True
                             _hawk_viz_details = None
-                            
+
                             if hawk_paper_mode and hawk_layer_q_proj is not None:
                                 # Determine text token range (everything after audio)
                                 text_start = audio_end
                                 text_end = seq_length
-                                
+
                                 # Use original hidden states (before any layer) with target layer projections
                                 if hawk_soft_rope:
                                     # Soft RoPE: Temperature-scaled positional encoding
@@ -3754,11 +3754,11 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                 # ============================================================
                                 # AudioKV / Original Mode: Use attention weights from layer M-1
                                 # ============================================================
-                                
+
                                 # Check if we should use head-aware weighting
                                 use_head_aware = getattr(self.config, 'use_audio_head_weights', False)
                                 head_weights_path = getattr(self.config, 'audio_head_weights_path', None)
-                                
+
                                 if use_head_aware:
                                     # Load audio head importance weights
                                     head_weights_dict = load_audio_head_weights(
@@ -3766,7 +3766,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                         model_name="qwen2_5_3B",
                                         topk=8,
                                     )
-                                    
+
                                     # Get head weights for the previous layer (M-1)
                                     num_heads = last_attention.shape[1]
                                     layer_head_weights = get_layer_head_weights(
@@ -3777,7 +3777,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                         dtype=hidden_states.dtype,
                                         normalize=True,
                                     )
-                                    
+
                                     # Compute head-aware audio importance
                                     # I_k = sum_h (w_h * c_h_k) where c_h_k is attention from last token to audio token k
                                     audio_importance = compute_head_aware_audio_importance(
@@ -3792,7 +3792,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                     last_layer_attention_avg = torch.mean(last_attention, dim=1)[0]
                                     last_layer_attention_avg_last_tok = last_layer_attention_avg[-1]
                                     audio_importance = last_layer_attention_avg_last_tok[audio_start:audio_end]
-                                
+
                                 # Capture per-head attention for Spectral-HAWK visualization
                                 if _hawk_visualize and last_attention is not None:
                                     _per_head_attn = last_attention[0, :, -1, audio_start:audio_end]  # [H, N_audio]
@@ -3836,7 +3836,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                     _per_head = torch.tensor(_per_head, device=device, dtype=hidden_states.dtype)
                                 else:
                                     _per_head = _per_head.to(device=device, dtype=hidden_states.dtype)
-                                
+
                                 if hawk_head_weight_method == "modulation":
                                     _dyn_weights = compute_modulation_head_weights(_per_head, tau=0.3)
                                 elif hawk_head_weight_method == "hybrid":
@@ -3845,7 +3845,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                     )
                                 else:
                                     _dyn_weights = None
-                                
+
                                 if _dyn_weights is not None:
                                     _dyn_w = _dyn_weights.view(-1, 1) / (_dyn_weights.sum() + 1e-8)
                                     audio_importance = (_per_head * _dyn_w).sum(dim=0)
@@ -3876,7 +3876,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
 
                             # Calculate number of tokens to keep
                             num_to_keep = max(1, int(FASTV_audio_token_length * (1 - ratio)))
-                            
+
                             if ratio is not None:
                                 top_attention_rank_index = smoothed_scores.topk(num_to_keep).indices + audio_start
                             else:
@@ -3884,7 +3884,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
 
                             keep_indexs = torch.cat((torch.arange(audio_start, device=device), top_attention_rank_index, torch.arange(audio_end, seq_length, device=device)))
                             keep_indexs = keep_indexs.sort().values
-                            
+
                             # ★ Visualization: Store debug data ★
                             if _hawk_visualize:
                                 kept_audio = (top_attention_rank_index - audio_start).detach().cpu()
@@ -3922,7 +3922,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                             position_embeddings = self.rotary_emb(hidden_states, position_ids)
                             causal_mask = self._update_causal_mask(
                                 None, hidden_states, cache_position, None, False)
-                            
+
                             output_attentions = False
                             layer_outputs = decoder_layer(
                                 hidden_states,
@@ -3958,7 +3958,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     ratio = self.config.audio_prune_ratio
                     FASTV_audio_token_length = self.config.audio_token_num if self.config.audio_token_num else None
                     audio_start = self.config.audio_token_start if self.config.audio_token_start else None
-                    
+
                     # Safety check: skip if audio token info is missing
                     if audio_start is None or FASTV_audio_token_length is None or FASTV_audio_token_length <= 0:
                         output_attentions = False
@@ -3974,7 +3974,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                         )
                     else:
                         audio_end = audio_start + FASTV_audio_token_length
-                        
+
                         # Validate audio token range
                         if audio_end > seq_length:
                             output_attentions = False
@@ -4005,7 +4005,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                         elif idx == M and seq_length > 1:
                             # Pruning layer: compute importance from hidden states
                             device = hidden_states.device
-                            
+
                             # ★ HAWK-Lite Core: Compute importance without attention ★
                             importance_scores = compute_hidden_state_importance(
                                 hidden_states,
@@ -4013,7 +4013,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                 audio_end,
                                 method=hawk_importance_method,
                             )
-                            
+
                             # Apply Convolutional Score Smoothing (CSS) instead of FFT-based SSS
                             smoothed_scores = convolutional_score_smoothing(
                                 importance_scores,
@@ -4021,25 +4021,25 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                 kernel_size=hawk_kernel_size,
                                 smoothing_type=hawk_smoothing_type,
                             )
-                            
+
                             # Calculate number of tokens to keep
                             num_to_keep = max(1, int(FASTV_audio_token_length * (1 - ratio)))
                             top_importance_index = smoothed_scores.topk(num_to_keep).indices + audio_start
-                            
+
                             keep_indexs = torch.cat((
                                 torch.arange(audio_start, device=device),
                                 top_importance_index,
                                 torch.arange(audio_end, seq_length, device=device)
                             ))
                             keep_indexs = keep_indexs.sort().values
-                            
+
                             cache_position = cache_position[keep_indexs]
                             hidden_states = hidden_states[:, keep_indexs, :]
                             position_ids = position_ids[:, :, keep_indexs]
                             position_embeddings = self.rotary_emb(hidden_states, position_ids)
                             causal_mask = self._update_causal_mask(
                                 None, hidden_states, cache_position, None, False)
-                            
+
                             output_attentions = False
                             layer_outputs = decoder_layer(
                                 hidden_states,
@@ -4092,7 +4092,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
 
                         cache_position = cache_position[keep_indexs]
 
-                        hidden_states = hidden_states[:,keep_indexs,:] 
+                        hidden_states = hidden_states[:,keep_indexs,:]
                         position_ids = position_ids[:, :, keep_indexs]
                         position_embeddings = self.rotary_emb(hidden_states, position_ids)
                         causal_mask = self._update_causal_mask(
@@ -4238,7 +4238,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                      output_attentions=output_attentions,
                      use_cache=use_cache,
                      cache_position=cache_position,
-                     position_embeddings=position_embeddings,   
+                     position_embeddings=position_embeddings,
                  )
                 elif M and (frame==True) and (random==False):
                     ratio = self.config.audio_prune_ratio
@@ -4251,10 +4251,10 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     elif idx == M and seq_length > 1:
                         device = hidden_states.device
                         audio_indices = torch.arange(audio_start, audio_end, device=device)
-                        
+
                         if ratio is not None:
                             num_tokens_to_keep = max(1, int(FASTV_audio_token_length * (1 - ratio)))
-                            
+
                             if num_tokens_to_keep >= FASTV_audio_token_length:
                                 selected_audio_indices = audio_indices
                             else:
@@ -4264,7 +4264,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                     idx_to_select = int(i * step)
                                     if idx_to_select < FASTV_audio_token_length:
                                         selected_indices.append(idx_to_select)
-                                
+
                                 selected_mask = torch.zeros(FASTV_audio_token_length, dtype=torch.bool, device=device)
                                 selected_mask[selected_indices] = True
                                 selected_audio_indices = audio_indices[selected_mask]
@@ -4277,20 +4277,20 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                     idx_to_select = int(i * step)
                                     if idx_to_select < FASTV_audio_token_length:
                                         selected_indices.append(idx_to_select)
-                                
+
                                 selected_mask = torch.zeros(FASTV_audio_token_length, dtype=torch.bool, device=device)
                                 selected_mask[selected_indices] = True
                                 selected_audio_indices = audio_indices[selected_mask]
                             else:
                                 selected_audio_indices = audio_indices
-                        
+
                         keep_indexs = torch.cat((torch.arange(audio_start,device=device), selected_audio_indices, torch.arange(audio_end,seq_length,device=device)))
                         keep_indexs = keep_indexs.sort().values
 
                         cache_position = cache_position[keep_indexs]
 
                         hidden_states = hidden_states[:,keep_indexs,:]
-                        position_ids = position_ids[:, :, keep_indexs]  
+                        position_ids = position_ids[:, :, keep_indexs]
                         position_embeddings = self.rotary_emb(hidden_states, position_ids)
                         causal_mask = self._update_causal_mask(
                                         None, hidden_states, cache_position, None, output_attentions
@@ -4320,7 +4320,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     ratio = self.config.audio_prune_ratio
                     FASTV_audio_token_length = self.config.audio_token_num if self.config.audio_token_num else None
                     audio_start = self.config.audio_token_start if self.config.audio_token_start else None
-                    
+
                     # Safety check: skip if audio token info is missing
                     if audio_start is None or FASTV_audio_token_length is None or FASTV_audio_token_length <= 0:
                         output_attentions = False
@@ -4336,7 +4336,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                         )
                     else:
                         audio_end = audio_start + FASTV_audio_token_length
-                        
+
                         # Validate audio token range
                         if audio_end > seq_length:
                             output_attentions = False
@@ -4369,17 +4369,17 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                         elif idx == M and seq_length > 1:
                             # TopK-Frame 核心逻辑
                             device = hidden_states.device
-                            
+
                             # 计算最终保留的 token 数量
                             final_num_to_keep = max(1, int(FASTV_audio_token_length * (1 - ratio)))
-                            
+
                             # Step 1: Uniform Sampling - 生成候选池
                             # 候选池大小 = 最终保留数量 * oversample_ratio
                             candidate_pool_size = min(
-                                FASTV_audio_token_length, 
+                                FASTV_audio_token_length,
                                 max(final_num_to_keep, int(final_num_to_keep * topk_frame_oversample_ratio))
                             )
-                            
+
                             # 均匀选取候选点
                             if candidate_pool_size >= FASTV_audio_token_length:
                                 # 如果候选池>=总长度，直接使用所有 token 作为候选
@@ -4392,10 +4392,10 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                     device=device,
                                     dtype=torch.long
                                 )
-                            
+
                             # Step 2: Attention Selection - 获取候选点的注意力分数
                             last_attention = layer_outputs[1]
-                            
+
                             if last_attention is None:
                                 # 如果没有 attention，退化为纯 frame 方法
                                 # 直接从候选池中均匀选取最终数量
@@ -4410,11 +4410,11 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                 # 计算每个候选 token 的注意力分数
                                 last_layer_attention_avg = torch.mean(last_attention, dim=1)[0]
                                 last_layer_attention_avg_last_tok = last_layer_attention_avg[-1]
-                                
+
                                 # 获取候选 token 的注意力分数
                                 candidate_global_indices = candidate_local_indices + audio_start
                                 candidate_attention_scores = last_layer_attention_avg_last_tok[candidate_global_indices]
-                                
+
                                 # 可选: 应用 SSS 平滑以保持时间连续性
                                 if topk_frame_use_sss and len(candidate_attention_scores) > 3:
                                     candidate_attention_scores = spectral_score_smoothing(
@@ -4422,15 +4422,15 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                         alpha=topk_frame_sss_alpha,
                                         energy_threshold=sss_energy_threshold,
                                     )
-                                
+
                                 # Step 3: TopK Retention - 从候选池中选择 TopK
                                 actual_topk = min(final_num_to_keep, len(candidate_local_indices))
                                 topk_in_candidates = candidate_attention_scores.topk(actual_topk).indices
                                 final_local_indices = candidate_local_indices[topk_in_candidates]
-                            
+
                             # 转换为全局索引
                             selected_audio_indices = final_local_indices + audio_start
-                            
+
                             # 构建保留索引
                             keep_indexs = torch.cat((
                                 torch.arange(audio_start, device=device),
@@ -4438,7 +4438,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                 torch.arange(audio_end, seq_length, device=device)
                             ))
                             keep_indexs = keep_indexs.sort().values
-                            
+
                             cache_position = cache_position[keep_indexs]
                             hidden_states = hidden_states[:, keep_indexs, :]
                             position_ids = position_ids[:, :, keep_indexs]
@@ -4446,7 +4446,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                             causal_mask = self._update_causal_mask(
                                 None, hidden_states, cache_position, None, False
                             )
-                            
+
                             output_attentions = False
                             layer_outputs = decoder_layer(
                                 hidden_states,
@@ -4482,7 +4482,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     ratio = self.config.audio_prune_ratio
                     FASTV_audio_token_length = self.config.audio_token_num if self.config.audio_token_num else None
                     audio_start = self.config.audio_token_start if self.config.audio_token_start else None
-                    
+
                     # Safety check: skip if audio token info is missing
                     if audio_start is None or FASTV_audio_token_length is None or FASTV_audio_token_length <= 0:
                         output_attentions = False
@@ -4498,7 +4498,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                         )
                     else:
                         audio_end = audio_start + FASTV_audio_token_length
-                        
+
                         # Validate audio token range
                         if audio_end > seq_length:
                             output_attentions = False
@@ -4531,32 +4531,32 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                         elif idx == M and seq_length > 1:
                             # Window-TopK 核心逻辑
                             device = hidden_states.device
-                            
+
                             # 计算总共需要保留的 token 数量
                             total_tokens_to_keep = max(1, int(FASTV_audio_token_length * (1 - ratio)))
-                            
+
                             # 确定 window 数量
                             if window_topk_num_windows is not None and window_topk_num_windows > 0:
                                 num_windows = min(window_topk_num_windows, FASTV_audio_token_length)
                             else:
                                 # 自动设置: window 数量 = 保留的 token 数量 (每个 window 至少保留1个)
                                 num_windows = min(total_tokens_to_keep, FASTV_audio_token_length)
-                            
+
                             num_windows = max(1, num_windows)
-                            
+
                             # 计算每个 window 的大小和需要保留的 token 数
                             window_size = FASTV_audio_token_length // num_windows
                             remainder = FASTV_audio_token_length % num_windows
-                            
+
                             # 每个 window 保留的 token 数（尽量均匀分配）
                             base_tokens_per_window = total_tokens_to_keep // num_windows
                             extra_tokens = total_tokens_to_keep % num_windows
-                            
+
                             # 获取 attention 分数
                             last_attention = layer_outputs[1]
-                            
+
                             selected_indices = []
-                            
+
                             if last_attention is None:
                                 # 如果没有 attention，每个 window 均匀选择
                                 current_pos = 0
@@ -4565,18 +4565,18 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                     w_size = window_size + (1 if w < remainder else 0)
                                     w_start = current_pos
                                     w_end = current_pos + w_size
-                                    
+
                                     # 当前 window 需要保留的数量
                                     tokens_to_keep = base_tokens_per_window + (1 if w < extra_tokens else 0)
                                     tokens_to_keep = max(window_topk_min_tokens_per_window, min(tokens_to_keep, w_size))
-                                    
+
                                     # 均匀选择
                                     if tokens_to_keep >= w_size:
                                         indices = list(range(w_start, w_end))
                                     else:
                                         step = w_size / tokens_to_keep
                                         indices = [w_start + int(i * step) for i in range(tokens_to_keep)]
-                                    
+
                                     selected_indices.extend(indices)
                                     current_pos = w_end
                             else:
@@ -4584,21 +4584,21 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                 last_layer_attention_avg = torch.mean(last_attention, dim=1)[0]
                                 last_layer_attention_avg_last_tok = last_layer_attention_avg[-1]
                                 audio_attention_scores = last_layer_attention_avg_last_tok[audio_start:audio_end]
-                                
+
                                 current_pos = 0
                                 for w in range(num_windows):
                                     # 当前 window 的大小
                                     w_size = window_size + (1 if w < remainder else 0)
                                     w_start = current_pos
                                     w_end = current_pos + w_size
-                                    
+
                                     # 当前 window 需要保留的数量
                                     tokens_to_keep = base_tokens_per_window + (1 if w < extra_tokens else 0)
                                     tokens_to_keep = max(window_topk_min_tokens_per_window, min(tokens_to_keep, w_size))
-                                    
+
                                     # 获取当前 window 的 attention 分数
                                     window_scores = audio_attention_scores[w_start:w_end]
-                                    
+
                                     # 选择 TopK
                                     if tokens_to_keep >= w_size:
                                         # 保留整个 window
@@ -4607,16 +4607,16 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                         # 选择 attention 最高的
                                         topk_indices = window_scores.topk(tokens_to_keep).indices
                                         local_indices = topk_indices
-                                    
+
                                     # 转换为全局索引（相对于音频开始）
                                     global_indices = local_indices + w_start
                                     selected_indices.extend(global_indices.tolist())
-                                    
+
                                     current_pos = w_end
-                            
+
                             # 转换为 tensor 并加上 audio_start 偏移
                             selected_audio_indices = torch.tensor(selected_indices, device=device, dtype=torch.long) + audio_start
-                            
+
                             # 构建保留索引
                             keep_indexs = torch.cat((
                                 torch.arange(audio_start, device=device),
@@ -4624,7 +4624,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                                 torch.arange(audio_end, seq_length, device=device)
                             ))
                             keep_indexs = keep_indexs.sort().values
-                            
+
                             cache_position = cache_position[keep_indexs]
                             hidden_states = hidden_states[:, keep_indexs, :]
                             position_ids = position_ids[:, :, keep_indexs]
@@ -4632,7 +4632,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                             causal_mask = self._update_causal_mask(
                                 None, hidden_states, cache_position, None, False
                             )
-                            
+
                             output_attentions = False
                             layer_outputs = decoder_layer(
                                 hidden_states,
@@ -5477,7 +5477,7 @@ class Qwen2_5OmniTalkerModel(Qwen2_5OmniPreTrainedModel):
                         cache_position = cache_position[keep_indexs]
 
                         hidden_states = hidden_states[:,keep_indexs,:]
-                        position_ids = position_ids[:, :, keep_indexs]   
+                        position_ids = position_ids[:, :, keep_indexs]
                         position_embeddings = self.rotary_emb(hidden_states, position_ids)
                         causal_mask = self._update_causal_mask(
                                         None, hidden_states, cache_position, None, output_attentions
@@ -5507,10 +5507,10 @@ class Qwen2_5OmniTalkerModel(Qwen2_5OmniPreTrainedModel):
                     elif idx == M and seq_length > 1:
                         device = hidden_states.device
                         audio_indices = torch.arange(audio_start, audio_end, device=device)
-                        
+
                         if ratio is not None:
                             num_tokens_to_keep = max(1, int(FASTV_audio_token_length * (1 - ratio)))
-                            
+
                             if num_tokens_to_keep >= FASTV_audio_token_length:
                                 selected_audio_indices = audio_indices
                             else:
@@ -5520,7 +5520,7 @@ class Qwen2_5OmniTalkerModel(Qwen2_5OmniPreTrainedModel):
                                     idx_to_select = int(i * step)
                                     if idx_to_select < FASTV_audio_token_length:
                                         selected_indices.append(idx_to_select)
-                                
+
                                 selected_mask = torch.zeros(FASTV_audio_token_length, dtype=torch.bool, device=device)
                                 selected_mask[selected_indices] = True
                                 selected_audio_indices = audio_indices[selected_mask]
@@ -5533,13 +5533,13 @@ class Qwen2_5OmniTalkerModel(Qwen2_5OmniPreTrainedModel):
                                     idx_to_select = int(i * step)
                                     if idx_to_select < FASTV_audio_token_length:
                                         selected_indices.append(idx_to_select)
-                                
+
                                 selected_mask = torch.zeros(FASTV_audio_token_length, dtype=torch.bool, device=device)
                                 selected_mask[selected_indices] = True
                                 selected_audio_indices = audio_indices[selected_mask]
                             else:
                                 selected_audio_indices = audio_indices
-                        
+
                         keep_indexs = torch.cat((torch.arange(audio_start,device=device), selected_audio_indices, torch.arange(audio_end,seq_length,device=device)))
                         keep_indexs = keep_indexs.sort().values
                         position_embeddings = self.rotary_emb(hidden_states, position_ids)
