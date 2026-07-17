@@ -67,6 +67,12 @@
       color: var(--muted);
       font-size: 0.98rem;
     }
+    .affiliations {
+      margin: 8px auto 0;
+      max-width: 900px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
     .buttons {
       display: flex;
       justify-content: center;
@@ -158,6 +164,15 @@
       background: #fff;
     }
     .highlight strong { display: block; margin-bottom: 6px; }
+    .news-item {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .news-item:last-child { border-bottom: 0; }
+    .news-date { color: #2447c7; font-weight: 800; white-space: nowrap; }
     pre {
       overflow-x: auto;
       margin: 16px 0 0;
@@ -181,10 +196,11 @@
 </head>
 <body>
   <header class="wrap">
-    <span class="eyebrow">Project Page</span>
+    <span class="eyebrow">🎉 ACM MM 2026 · Accepted</span>
     <h1>HeadRouter</h1>
     <p class="subtitle">Dynamic Head-Weight Routing for Task-Adaptive Audio Token Pruning in Large Audio Language Models</p>
-    <p class="authors">Peize He, Yaodi Luo, Xiaoqian Liu, Xuyang Liu, Jiahang Deng, Yaosong Du, Li Bangyu, Xiyan Gui, Yuxuan Chen, Linfeng Zhang</p>
+    <p class="authors">Peize He<sup>1,2</sup>, Yaodi Luo<sup>1,2</sup>, Xiaoqian Liu<sup>1,3</sup>, Xuyang Liu<sup>1,4</sup>, Jiahang Deng<sup>1</sup>, Yaosong Du<sup>2</sup>, Li Bangyu<sup>2</sup>, Xiyan Gui<sup>1,5</sup>, Yuxuan Chen<sup>1</sup>, Linfeng Zhang<sup>1✉</sup></p>
+    <p class="affiliations"><sup>1</sup> EPIC Lab, Shanghai Jiao Tong University · <sup>2</sup> DAIL Tech · <sup>3</sup> Northeastern University · <sup>4</sup> Sichuan University · <sup>5</sup> Huazhong University of Science and Technology</p>
     <div class="buttons">
       <a class="button primary" href="https://arxiv.org/pdf/2604.23717">Paper</a>
       <a class="button" href="https://github.com/DabDans/HeadRouter">GitHub Repository</a>
@@ -195,6 +211,13 @@
   </header>
 
   <main class="wrap">
+    <section id="news">
+      <h2>News</h2>
+      <div class="news-item"><span class="news-date">2026.07.17</span><span>The curated HeadRouter code and calibrated profiles are available.</span></div>
+      <div class="news-item"><span class="news-date">2026.07.10</span><span>HeadRouter was accepted by <strong>ACM MM 2026</strong>.</span></div>
+      <div class="news-item"><span class="news-date">2026.04.30</span><span>The paper was released on <a href="https://arxiv.org/abs/2604.23717">arXiv</a>.</span></div>
+    </section>
+
     <section id="overview">
       <h2>Overview</h2>
       <p class="lead">
@@ -212,6 +235,22 @@
         <div class="highlight"><strong>Audio Focused</strong>Targets long-context audio understanding and token redundancy.</div>
         <div class="highlight"><strong>Compression Friendly</strong>Maintains strong performance under aggressive pruning ratios.</div>
       </div>
+    </section>
+
+    <section id="code">
+      <h2>Code</h2>
+      <p class="lead">The release contains the routing equations, calibrated profiles, a Qwen2.5-Omni integration, and a configurable single-audio example.</p>
+      <pre><code>git clone https://github.com/DabDans/HeadRouter.git
+cd HeadRouter
+conda create -n headrouter python=3.10 -y
+conda activate headrouter
+pip install -e .
+
+python examples/qwen2_5_omni_inference.py \
+  --model Qwen/Qwen2.5-Omni-3B \
+  --audio /path/to/example.wav \
+  --pruning-ratio 0.6</code></pre>
+      <p style="margin-top: 16px;"><a class="button" href="https://github.com/DabDans/HeadRouter#-core-code">Browse core code</a></p>
     </section>
 
     <section id="method">
@@ -286,15 +325,12 @@
 
     <section id="citation">
       <h2>Citation</h2>
-      <p class="lead">Please cite the arXiv version of HeadRouter.</p>
-      <pre><code>@misc{he2026headrouter,
-  title         = {HeadRouter: Dynamic Head-Weight Routing for Task-Adaptive Audio Token Pruning in Large Audio Language Models},
-  author        = {He, Peize and Luo, Yaodi and Liu, Xiaoqian and Liu, Xuyang and Deng, Jiahang and Du, Yaosong and Li, Bangyu and Gui, Xiyan and Chen, Yuxuan and Zhang, Linfeng},
-  year          = {2026},
-  eprint        = {2604.23717},
-  archivePrefix = {arXiv},
-  primaryClass  = {cs.SD},
-  url           = {https://arxiv.org/pdf/2604.23717}
+      <p class="lead">Please cite the ACM MM 2026 paper.</p>
+      <pre><code>@inproceedings{he2026headrouter,
+  title     = {HeadRouter: Dynamic Head-Weight Routing for Task-Adaptive Audio Token Pruning in Large Audio Language Models},
+  author    = {He, Peize and Luo, Yaodi and Liu, Xiaoqian and Liu, Xuyang and Deng, Jiahang and Du, Yaosong and Li, Bangyu and Gui, Xiyan and Chen, Yuxuan and Zhang, Linfeng},
+  booktitle = {Proceedings of the 34th ACM International Conference on Multimedia},
+  year      = {2026}
 }</code></pre>
     </section>
   </main>
