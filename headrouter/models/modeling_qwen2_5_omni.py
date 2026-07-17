@@ -3412,6 +3412,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                 )
                 use_cache = False
 
+        # torch.jit.trace() doesn't support cache objects in the output
         if use_cache and past_key_values is None and not torch.jit.is_tracing():
             past_key_values = DynamicCache()
 
@@ -3424,6 +3425,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                 past_seen_tokens, past_seen_tokens + inputs_embeds.shape[1], device=inputs_embeds.device
             )
 
+        # the hard coded `3` is for temporal, height and width.
         if position_ids is None:
             position_ids = cache_position.view(1, 1, -1).expand(3, inputs_embeds.shape[0], -1)
         elif position_ids.dim() == 2:
@@ -4074,7 +4076,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     image_start = self.config.image_token_start if self.config.image_token_start else None
                     image_end = image_start + FASTV_image_token_length
                     if idx<K:
-                        casual_mask=attention_mask
+                        causal_mask=attention_mask
                     elif idx == K and seq_length > 1:
                         device = hidden_states.device
                         last_attention=layer_outputs[1]
@@ -4124,7 +4126,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     audio_start = self.config.audio_token_start if self.config.audio_token_start else None
                     audio_end = audio_start + FASTV_audio_token_length
                     if idx<M:
-                        casual_mask=attention_mask
+                        causal_mask=attention_mask
                     elif idx == M and seq_length > 1:
                         device = hidden_states.device
                         last_attention=layer_outputs[1]
@@ -4170,7 +4172,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     image_start = self.config.image_token_start if self.config.image_token_start else None
                     image_end = image_start + FASTV_image_token_length
                     if idx<K:
-                        casual_mask=attention_mask
+                        causal_mask=attention_mask
                     elif idx == K and seq_length > 1:
                         device = hidden_states.device
                         image_indices = torch.arange(image_start, image_end, device=device)
@@ -4208,7 +4210,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     audio_start = self.config.audio_token_start if self.config.audio_token_start else None
                     audio_end = audio_start + FASTV_audio_token_length
                     if idx<M:
-                        casual_mask=attention_mask
+                        causal_mask=attention_mask
                     elif idx == M and seq_length > 1:
                         device = hidden_states.device
                         audio_indices = torch.arange(audio_start, audio_end, device=device)
@@ -4247,7 +4249,7 @@ class Qwen2_5OmniThinkerTextModel(Qwen2_5OmniPreTrainedModel):
                     audio_start = self.config.audio_token_start if self.config.audio_token_start else None
                     audio_end = audio_start + FASTV_audio_token_length
                     if idx<M:
-                        casual_mask=attention_mask
+                        causal_mask=attention_mask
                     elif idx == M and seq_length > 1:
                         device = hidden_states.device
                         audio_indices = torch.arange(audio_start, audio_end, device=device)
@@ -5307,12 +5309,15 @@ class Qwen2_5OmniTalkerModel(Qwen2_5OmniPreTrainedModel):
 
         hidden_states = inputs_embeds
 
+        # create position embeddings to be shared across the decoder layers
         position_embeddings = self.rotary_emb(hidden_states, position_ids)
 
+        # decoder layers
         all_hidden_states = () if output_hidden_states else None
         all_self_attns = () if output_attentions else None
         next_decoder_cache = None
-        for idx, decoder_layer in enumerate(self.layers):
+
+        for decoder_layer in self.layers:
             if output_hidden_states:
                 all_hidden_states += (hidden_states,)
 
@@ -5329,262 +5334,18 @@ class Qwen2_5OmniTalkerModel(Qwen2_5OmniPreTrainedModel):
                     position_embeddings,
                 )
             else:
-                if K and (random==False):
-                    ratio = self.config.image_prune_ratio
-                    retain_token_num = None
-                    FASTV_image_token_length = self.config.image_token_num if self.config.image_token_num else None
-                    image_start = self.config.image_token_start if self.config.image_token_start else None
-                    image_end = image_start + FASTV_image_token_length
-                    if idx<K:
-                        casual_mask=attention_mask
-                    elif idx == K and seq_length > 1:
-                        device = hidden_states.device
-                        last_attention=layer_outputs[1]
-                        last_layer_attention_avg = torch.mean(last_attention, dim=1)[0]
-                        last_layer_attention_avg_last_tok = last_layer_attention_avg[-1]
-                        last_layer_attention_avg_last_tok_image=last_layer_attention_avg_last_tok[image_start:image_end]
+                layer_outputs = decoder_layer(
+                    hidden_states,
+                    attention_mask=causal_mask,
+                    position_ids=position_ids,
+                    past_key_value=past_key_values,
+                    output_attentions=output_attentions,
+                    use_cache=use_cache,
+                    cache_position=cache_position,
+                    position_embeddings=position_embeddings,
+                )
 
-                        if ratio is not None:
-                            top_attention_rank_index = last_layer_attention_avg_last_tok_image.topk(int(FASTV_image_token_length * (1 - ratio))).indices + image_start
-                        else:
-                            top_attention_rank_index = last_layer_attention_avg_last_tok_image.topk(retain_token_num).indices + image_start
-
-                        keep_indexs = torch.cat((torch.arange(image_start,device=device), top_attention_rank_index, torch.arange(image_end,seq_length,device=device)))
-                        keep_indexs = keep_indexs.sort().values
-
-                        cache_position = cache_position[keep_indexs]
-
-                        hidden_states = hidden_states[:,keep_indexs,:]
-                        position_ids = position_ids[:, :, keep_indexs]
-                        position_embeddings = self.rotary_emb(hidden_states, position_ids)
-                        causal_mask = self._update_causal_mask(
-                                        None, hidden_states, cache_position, None, output_attentions
-                                    )
-                    if idx==K-1 and seq_length>1:
-                        output_attentions=False
-                    else:
-                        output_attentions=False
-                    layer_outputs = decoder_layer(
-                     hidden_states,
-                     attention_mask=causal_mask,
-                     position_ids=position_ids,
-                     past_key_value=past_key_values,
-                     output_attentions=output_attentions,
-                     use_cache=use_cache,
-                     cache_position=cache_position,
-                     position_embeddings = position_embeddings,
-                 )
-                elif M and (random==False) and (frame==False):
-                    ratio = self.config.audio_prune_ratio
-                    retain_token_num = None
-                    FASTV_audio_token_length = self.config.audio_token_num if self.config.audio_token_num else None
-                    audio_start = self.config.audio_token_start if self.config.audio_token_start else None
-                    audio_end = audio_start + FASTV_audio_token_length
-                    if idx<M:
-                        casual_mask=attention_mask
-                    elif idx == M and seq_length > 1:
-                        device = hidden_states.device
-                        last_attention=layer_outputs[1]
-                        last_layer_attention_avg = torch.mean(last_attention, dim=1)[0]
-                        last_layer_attention_avg_last_tok = last_layer_attention_avg[-1]
-                        last_layer_attention_avg_last_tok_audio=last_layer_attention_avg_last_tok[audio_start:audio_end]
-
-                        if ratio is not None:
-                            top_attention_rank_index = last_layer_attention_avg_last_tok_audio.topk(int(FASTV_audio_token_length * (1 - ratio))).indices + audio_start
-                        else:
-                            top_attention_rank_index = last_layer_attention_avg_last_tok_audio.topk(retain_token_num).indices + audio_start
-
-                        keep_indexs = torch.cat((torch.arange(audio_start,device=device), top_attention_rank_index, torch.arange(audio_end,seq_length,device=device)))
-                        keep_indexs = keep_indexs.sort().values
-
-                        cache_position = cache_position[keep_indexs]
-
-                        hidden_states = hidden_states[:,keep_indexs,:]
-                        position_ids = position_ids[:, :, keep_indexs]
-                        position_embeddings = self.rotary_emb(hidden_states, position_ids)
-                        causal_mask = self._update_causal_mask(
-                                        None, hidden_states, cache_position, None, output_attentions)
-                    if M and idx==M-1 and seq_length>1:
-                        output_attentions=False
-                    else:
-                        output_attentions=False
-                    layer_outputs = decoder_layer(
-                     hidden_states,
-                     attention_mask=causal_mask,
-                     position_ids=position_ids,
-                     past_key_value=past_key_values,
-                     output_attentions=output_attentions,
-                     use_cache=use_cache,
-                     cache_position=cache_position,
-                     position_embeddings=position_embeddings,
-                 )
-                elif K and (random==True):
-                    ratio = self.config.image_prune_ratio
-                    retain_token_num = None
-                    FASTV_image_token_length = self.config.image_token_num if self.config.image_token_num else None
-                    image_start = self.config.image_token_start if self.config.image_token_start else None
-                    image_end = image_start + FASTV_image_token_length
-                    if idx<K:
-                        casual_mask=attention_mask
-                    elif idx == K and seq_length > 1:
-                        device = hidden_states.device
-                        image_indices = torch.arange(image_start, image_end, device=device)
-                        perm = torch.randperm(FASTV_image_token_length, device=device)
-                        num_tokens_to_keep = max(1, int(FASTV_image_token_length * (1-ratio)))
-                        selected_image_indices = image_indices[perm[:num_tokens_to_keep]]
-                        keep_indexs = torch.cat((torch.arange(image_start,device=device),selected_image_indices, torch.arange(image_end,seq_length,device=device)))
-                        keep_indexs = keep_indexs.sort().values
-
-                        cache_position = cache_position[keep_indexs]
-
-                        hidden_states = hidden_states[:,keep_indexs,:]
-                        position_ids = position_ids[:, :, keep_indexs]
-                        position_embeddings = self.rotary_emb(hidden_states, position_ids)
-                        causal_mask = self._update_causal_mask(
-                                        None, hidden_states, cache_position, None, output_attentions
-                                    )
-                    if idx==K-1 and seq_length>1:
-                        output_attentions=False
-                    else:
-                        output_attentions=False
-                    layer_outputs = decoder_layer(
-                     hidden_states,
-                     attention_mask=causal_mask,
-                     position_ids=position_ids,
-                     past_key_value=past_key_values,
-                     output_attentions=output_attentions,
-                     use_cache=use_cache,
-                     cache_position=cache_position,
-                     position_embeddings=position_embeddings,
-                 )
-                elif M and (random==True) and (frame==False):
-                    ratio = self.config.audio_prune_ratio
-                    retain_token_num = None
-                    FASTV_audio_token_length = self.config.audio_token_num if self.config.audio_token_num else None
-                    audio_start = self.config.audio_token_start if self.config.audio_token_start else None
-                    audio_end = audio_start + FASTV_audio_token_length
-                    if idx<M:
-                        casual_mask=attention_mask
-                    elif idx == M and seq_length > 1:
-                        device = hidden_states.device
-                        audio_indices = torch.arange(audio_start, audio_end, device=device)
-                        perm = torch.randperm(FASTV_audio_token_length, device=device)
-                        num_tokens_to_keep = max(1, int(FASTV_audio_token_length * (1-ratio)))
-                        selected_audio_indices = audio_indices[perm[:num_tokens_to_keep]]
-                        keep_indexs = torch.cat((torch.arange(audio_start,device=device),selected_audio_indices, torch.arange(audio_end,seq_length,device=device)))
-                        keep_indexs = keep_indexs.sort().values
-
-                        cache_position = cache_position[keep_indexs]
-
-                        hidden_states = hidden_states[:,keep_indexs,:]
-                        position_ids = position_ids[:, :, keep_indexs]
-                        position_embeddings = self.rotary_emb(hidden_states, position_ids)
-                        causal_mask = self._update_causal_mask(
-                                        None, hidden_states, cache_position, None, output_attentions
-                                    )
-                    if idx==M-1 and seq_length>1:
-                        output_attentions=False
-                    else:
-                        output_attentions=False
-                    layer_outputs = decoder_layer(
-                     hidden_states,
-                     attention_mask=causal_mask,
-                     position_ids=position_ids,
-                     past_key_value=past_key_values,
-                     output_attentions=output_attentions,
-                     use_cache=use_cache,
-                     cache_position=cache_position,
-                     position_embeddings=position_embeddings,
-                 )
-                elif M and (frame==True) and (random==False):
-                    ratio = self.config.audio_prune_ratio
-                    retain_token_num = None
-                    FASTV_audio_token_length = self.config.audio_token_num if self.config.audio_token_num else None
-                    audio_start = self.config.audio_token_start if self.config.audio_token_start else None
-                    audio_end = audio_start + FASTV_audio_token_length
-                    if idx<M:
-                        casual_mask=attention_mask
-                    elif idx == M and seq_length > 1:
-                        device = hidden_states.device
-                        audio_indices = torch.arange(audio_start, audio_end, device=device)
-
-                        if ratio is not None:
-                            num_tokens_to_keep = max(1, int(FASTV_audio_token_length * (1 - ratio)))
-
-                            if num_tokens_to_keep >= FASTV_audio_token_length:
-                                selected_audio_indices = audio_indices
-                            else:
-                                step = FASTV_audio_token_length / num_tokens_to_keep
-                                selected_indices = []
-                                for i in range(num_tokens_to_keep):
-                                    idx_to_select = int(i * step)
-                                    if idx_to_select < FASTV_audio_token_length:
-                                        selected_indices.append(idx_to_select)
-
-                                selected_mask = torch.zeros(FASTV_audio_token_length, dtype=torch.bool, device=device)
-                                selected_mask[selected_indices] = True
-                                selected_audio_indices = audio_indices[selected_mask]
-                        else:
-                            if retain_token_num is not None:
-                                num_tokens_to_keep = min(retain_token_num, FASTV_audio_token_length)
-                                step = FASTV_audio_token_length / num_tokens_to_keep
-                                selected_indices = []
-                                for i in range(num_tokens_to_keep):
-                                    idx_to_select = int(i * step)
-                                    if idx_to_select < FASTV_audio_token_length:
-                                        selected_indices.append(idx_to_select)
-
-                                selected_mask = torch.zeros(FASTV_audio_token_length, dtype=torch.bool, device=device)
-                                selected_mask[selected_indices] = True
-                                selected_audio_indices = audio_indices[selected_mask]
-                            else:
-                                selected_audio_indices = audio_indices
-
-                        keep_indexs = torch.cat((torch.arange(audio_start,device=device), selected_audio_indices, torch.arange(audio_end,seq_length,device=device)))
-                        keep_indexs = keep_indexs.sort().values
-                        position_embeddings = self.rotary_emb(hidden_states, position_ids)
-                        cache_position = cache_position[keep_indexs]
-
-                        hidden_states = hidden_states[:,keep_indexs,:]
-                        position_ids = position_ids[:, :, keep_indexs]
-                        position_embeddings = self.rotary_emb(hidden_states, position_ids)
-                        causal_mask = self._update_causal_mask(
-                                        None, hidden_states, cache_position, None, output_attentions
-                                    )
-                    if idx==M-1 and seq_length>1:
-                        output_attentions=False
-                    else:
-                        output_attentions=False
-                    layer_outputs = decoder_layer(
-                     hidden_states,
-                     attention_mask=causal_mask,
-                     position_ids=position_ids,
-                     past_key_value=past_key_values,
-                     output_attentions=output_attentions,
-                     use_cache=use_cache,
-                     cache_position=cache_position,
-                     position_embeddings=position_embeddings,
-                 )
-                else:
-                    causal_mask=attention_mask
-                    layer_outputs = decoder_layer(
-                     hidden_states,
-                     attention_mask=causal_mask,
-                     position_ids=position_ids,
-                     past_key_value=past_key_values,
-                     output_attentions=output_attentions,
-                     use_cache=use_cache,
-                     cache_position=cache_position,
-                     position_embeddings=position_embeddings,
-                 )
-
-
-                if K and idx == K - 1 and seq_length > 1 :
-                     self.last_attention = layer_outputs[1]
-                if M and idx== M - 1 and seq_length > 1:
-                     self.last_attention = layer_outputs[1]
             hidden_states = layer_outputs[0]
-            output_attentions=False
 
             if use_cache:
                 next_decoder_cache = layer_outputs[2 if output_attentions else 1]
@@ -5594,6 +5355,7 @@ class Qwen2_5OmniTalkerModel(Qwen2_5OmniPreTrainedModel):
 
         hidden_states = self.norm(hidden_states)
 
+        # add hidden states from the last decoder layer
         if output_hidden_states:
             all_hidden_states += (hidden_states,)
 
@@ -6397,7 +6159,7 @@ class DiTAttention(nn.Module):
         cos, sin = position_embeddings
         query[:, :1], key[:, :1] = apply_rotary_pos_emb(query[:, :1], key[:, :1], cos, sin)
 
-        nterface = ALL_ATTENTION_FUNCTIONS[self._attn_implementation]
+        attention_interface = ALL_ATTENTION_FUNCTIONS[self._attn_implementation]
         attention_weights, _ = attention_interface(
             self,
             query,

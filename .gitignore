@@ -24,6 +24,7 @@ slurm_*.log
 *.ckpt
 *.safetensors
 *.npz
+docs/superpowers/
 
 # Credentials and local configuration
 .env

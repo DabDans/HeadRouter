@@ -109,12 +109,28 @@ The repository intentionally excludes checkpoints, datasets, Slurm logs, raw per
 
 ## 📌 Citation
 
+### ACM MM 2026
+
 ```bibtex
 @inproceedings{he2026headrouter,
   title     = {HeadRouter: Dynamic Head-Weight Routing for Task-Adaptive Audio Token Pruning in Large Audio Language Models},
   author    = {He, Peize and Luo, Yaodi and Liu, Xiaoqian and Liu, Xuyang and Deng, Jiahang and Du, Yaosong and Li, Bangyu and Gui, Xiyan and Chen, Yuxuan and Zhang, Linfeng},
   booktitle = {Proceedings of the 34th ACM International Conference on Multimedia},
   year      = {2026}
+}
+```
+
+### arXiv
+
+```bibtex
+@misc{he2026headrouterarxiv,
+  title         = {HeadRouter: Dynamic Head-Weight Routing for Task-Adaptive Audio Token Pruning in Large Audio Language Models},
+  author        = {He, Peize and Luo, Yaodi and Liu, Xiaoqian and Liu, Xuyang and Deng, Jiahang and Du, Yaosong and Li, Bangyu and Gui, Xiyan and Chen, Yuxuan and Zhang, Linfeng},
+  year          = {2026},
+  eprint        = {2604.23717},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SD},
+  url           = {https://arxiv.org/abs/2604.23717}
 }
 ```
 
