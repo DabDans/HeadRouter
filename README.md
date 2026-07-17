@@ -28,6 +28,10 @@ Yaosong Du<sup>2</sup>, Li Bangyu<sup>2</sup>, Xiyan Gui<sup>1,5</sup>, Yuxuan C
 - **`2026.07.10`** 🎉 HeadRouter was accepted by **ACM MM 2026**!
 - **`2026.04.30`** 📄 The [HeadRouter paper](https://arxiv.org/abs/2604.23717) was released on arXiv.
 
+## 💡 Motivation
+
+<p align="center"><img src="docs/assets/dual_origin_audio.png" width="1000" alt="The dual origin of audio: acoustic and semantic information"></p>
+
 ## 🎯 Highlights
 
 - **Task-adaptive routing:** Softly mixes semantic, uniform, and acoustic head-weight profiles for every input.
